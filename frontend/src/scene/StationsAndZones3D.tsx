@@ -2,7 +2,7 @@ import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { ResearchSnapshot, SelectionTarget } from '../types/simulation';
+import type { SelectionTarget, SimSnapshot } from '../types/simulation';
 import { LAYOUT, ZONE_BINDINGS, orderColor } from './warehouseCoords';
 
 /** Animated robotic packing arm mounted on each packing workstation. */
@@ -41,7 +41,7 @@ export const StationsAndZones3D = memo(function StationsAndZones3D({
   showLabels,
   onSelect,
 }: {
-  state: ResearchSnapshot | null;
+  state: SimSnapshot | null;
   selection: SelectionTarget | null;
   showLabels: boolean;
   onSelect: (sel: SelectionTarget) => void;
@@ -52,12 +52,12 @@ export const StationsAndZones3D = memo(function StationsAndZones3D({
 
   const occupiedChargers = useMemo(() => {
     const map = new Map<string, string>();
-    const bays = state?.topology?.charging_bays;
+    const bays = state?.charging_bays;
     if (bays) {
       for (const [chgId, robId] of Object.entries(bays)) map.set(chgId, robId);
     }
     return map;
-  }, [state?.topology?.charging_bays]);
+  }, [state?.charging_bays]);
 
   const consRatio = state
     ? state.consolidation.reserved_slots / Math.max(1, state.consolidation.capacity_slots)

@@ -34,10 +34,7 @@ function RendererStatsProbe({ activeApiLabel }: { activeApiLabel: string }) {
         drawCalls: info?.render?.calls ?? 0,
         triangles: info?.render?.triangles ?? 0,
         dpr: Number(gl.getPixelRatio().toFixed(2)),
-        geometries: info?.memory?.geometries ?? 0,
-        textures: info?.memory?.textures ?? 0,
         jsHeapMb: perfMem ? Number((perfMem.usedJSHeapSize / (1024 * 1024)).toFixed(1)) : null,
-        fallbackNote: null,
       });
       frames.current = 0;
       lastTs.current = now;
@@ -57,8 +54,6 @@ export function WarehouseCanvas({
   const overlays = useStudioStore((s) => s.overlays);
   const selection = useStudioStore((s) => s.selection);
   const setSelection = useStudioStore((s) => s.setSelection);
-  const rtxBridgeAvailable = useStudioStore((s) => s.rtxBridgeAvailable);
-  const rtxBridgeReason = useStudioStore((s) => s.rtxBridgeReason);
 
   const isUltra = renderMode === 'desktop_ultra_pbr';
   const isPerf = renderMode === 'desktop_performance';
@@ -67,14 +62,10 @@ export function WarehouseCanvas({
 
   const activeApiLabel =
     renderMode === 'desktop_ultra_pbr'
-      ? 'RTX 5070 Studio PBR · 4K Shadows · ACES (WebGL 2)'
+      ? 'Ultra PBR · 4K Gölgeler · HDR Bloom (WebGL 2)'
       : renderMode === 'desktop_balanced'
-        ? 'Desktop Balanced PBR · 2K Shadows (WebGL 2)'
-        : renderMode === 'desktop_performance'
-          ? 'Desktop Performance · Low Overhead (WebGL 2)'
-          : renderMode === 'desktop_webgpu'
-            ? 'Desktop WebGPU Preview · Fallback Ready'
-            : 'NVIDIA Omniverse Kit RTX Stream';
+        ? 'Dengeli PBR · 2K Gölgeler (WebGL 2)'
+        : 'Performans Modu (WebGL 2)';
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -83,29 +74,6 @@ export function WarehouseCanvas({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [setSelection]);
-
-  if (renderMode === 'omniverse_rtx' && !rtxBridgeAvailable) {
-    return (
-      <div className="wt-rtx-offline-view">
-        <div className="wt-rtx-offline-card">
-          <div className="wt-badge-nvidia">NVIDIA OMNIVERSE KIT RTX</div>
-          <h2>Omniverse Kit RTX Sunucusu Bekleniyor</h2>
-          <p>{rtxBridgeReason}</p>
-          <p className="wt-muted">
-            Omniverse Kit 109.x ikilisi başlatıldığında (port 49100 / 8211) bu ekran otomatik olarak canlı
-            RTX Real-Time 2.0 / Path Tracing WebRTC akışına bağlanır. O zamana kadar yerel RTX 5070 GPU
-            üzerinde <strong>RTX Studio PBR</strong> modunu kullanabilirsiniz.
-          </p>
-          <button
-            className="wt-btn wt-btn-primary"
-            onClick={() => useStudioStore.getState().setRenderMode('desktop_ultra_pbr')}
-          >
-            RTX Studio PBR (Yerel GPU) Moduna Dön
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="wt-canvas-wrap">
@@ -136,7 +104,7 @@ export function WarehouseCanvas({
         <StockedRacksInstanced detailedCargo={!isPerf} />
         <ConveyorSystem3D
           state={frame?.state ?? null}
-          simSpeed={frame?.speed ?? 1.5}
+          simSpeed={frame?.speed ?? 1.0}
           paused={Boolean(frame?.paused)}
           selection={selection}
           showHeadway={overlays.safeHeadway}
@@ -144,7 +112,7 @@ export function WarehouseCanvas({
         />
         <ArticulatedRobots3D
           state={frame?.state ?? null}
-          simSpeed={frame?.speed ?? 1.5}
+          simSpeed={frame?.speed ?? 1.0}
           paused={Boolean(frame?.paused)}
           selection={selection}
           showLabels={overlays.labels}
@@ -163,15 +131,9 @@ export function WarehouseCanvas({
         />
         <StudioCameraRig />
 
-        {/* Luxury Dark-Theme Restrained HDR Bloom */}
         {isUltra && (
           <EffectComposer multisampling={4}>
-            <Bloom
-              luminanceThreshold={1.38}
-              mipmapBlur
-              intensity={0.28}
-              radius={0.5}
-            />
+            <Bloom luminanceThreshold={1.38} mipmapBlur intensity={0.28} radius={0.5} />
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           </EffectComposer>
         )}

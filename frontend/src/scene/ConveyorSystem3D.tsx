@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Carrier, ResearchSnapshot, SelectionTarget } from '../types/simulation';
+import type { Carrier, SelectionTarget, SimSnapshot } from '../types/simulation';
 import { LAYOUT, ZONE_BINDINGS, getCarrierWorldPose, orderColor } from './warehouseCoords';
 
 type Part = { pos: [number, number, number]; scale: [number, number, number]; yaw: number };
@@ -46,7 +46,7 @@ const CarrierActor = memo(function CarrierActor({
   onSelect,
 }: {
   carrier: Carrier;
-  state: ResearchSnapshot;
+  state: SimSnapshot;
   simSpeed: number;
   paused: boolean;
   selected: boolean;
@@ -172,7 +172,7 @@ export const ConveyorSystem3D = memo(function ConveyorSystem3D({
   showHeadway,
   onSelect,
 }: {
-  state: ResearchSnapshot | null;
+  state: SimSnapshot | null;
   simSpeed: number;
   paused: boolean;
   selection: SelectionTarget | null;

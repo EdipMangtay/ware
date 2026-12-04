@@ -3,10 +3,10 @@ $AppRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $AppRoot
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  WareTwin Desktop Studio — Automatic First-Time Setup" -ForegroundColor Cyan
+Write-Host "  WareTwin 3D Warehouse Simulator — Automatic Setup" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
-# 1. Python Virtual Environment
+# 1. Local Python Virtual Environment
 $VenvPython = Join-Path $AppRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $VenvPython)) {
     Write-Host "[1/4] Creating local Python virtual environment (.venv)..." -ForegroundColor Yellow
@@ -19,26 +19,12 @@ if (-not (Test-Path $VenvPython)) {
     }
 }
 
-Write-Host "[2/4] Installing Python simulation engine dependencies..." -ForegroundColor Yellow
+Write-Host "[2/4] Installing simulator engine dependencies..." -ForegroundColor Yellow
 if (Get-Command uv -ErrorAction SilentlyContinue) {
-    uv pip install --python $VenvPython -r "backend\requirements.txt"
+    uv pip install --python $VenvPython -r "simulator\requirements.txt"
 } else {
     & $VenvPython -m pip install --upgrade pip
-    & $VenvPython -m pip install -r "backend\requirements.txt"
-}
-
-# Optional NVIDIA GPU accelerators (OpenUSD + NVIDIA Warp) — skipped gracefully if unavailable
-if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
-    Write-Host "      NVIDIA GPU detected — installing optional OpenUSD & Warp..." -ForegroundColor Green
-    try {
-        if (Get-Command uv -ErrorAction SilentlyContinue) {
-            uv pip install --python $VenvPython usd-core warp-lang numpy
-        } else {
-            & $VenvPython -m pip install usd-core warp-lang numpy
-        }
-    } catch {
-        Write-Host "      Optional OpenUSD/Warp skipped (app runs fully without them)." -ForegroundColor DarkGray
-    }
+    & $VenvPython -m pip install -r "simulator\requirements.txt"
 }
 
 # 2. Frontend & Electron dependencies
@@ -62,8 +48,8 @@ if (-not (Test-Path $ElectronExe)) {
 }
 
 # 3. Build Production 3D Desktop Bundle
-Write-Host "[4/4] Building 3D Warehouse Desktop Studio..." -ForegroundColor Yellow
+Write-Host "[4/4] Building 3D Warehouse Simulator bundle..." -ForegroundColor Yellow
 npm --prefix "frontend" run build
 
 Write-Host ""
-Write-Host "Setup complete! Launching WareTwin Desktop Studio..." -ForegroundColor Green
+Write-Host "Setup complete! Launching WareTwin 3D Warehouse Simulator..." -ForegroundColor Green

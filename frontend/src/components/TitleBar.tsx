@@ -26,29 +26,27 @@ export function TitleBar() {
         <div className="wt-brand">
           <span className="wt-brand-mark">WT</span>
           <span className="wt-brand-name">WARETWIN</span>
-          <span className="wt-brand-badge">3B DEPO SİMÜLASYONU</span>
+          <span className="wt-brand-badge">3B DEPO SİMÜLATÖRÜ</span>
         </div>
         {frame && (
           <div className="wt-pill">
-            <span>180×120m · 247 Raf · 4 Bölge</span>
+            <span>180×120m · {frame.state.metrics.rack_count} Raf · 4 Bölge · {frame.state.robots.length} Robot</span>
           </div>
         )}
       </div>
 
       <div className="wt-titlebar-right">
         {frame && (
-          <div className="wt-pill wt-pill-sim" title="Yetkili Python Simülasyon Saati">
+          <div className="wt-pill wt-pill-sim" title="Simülasyon Saati">
             <span className={`wt-dot ${connected ? (frame.paused ? 'paused' : 'live') : 'err'}`} />
-            <span>t = {frame.state.time_s.toFixed(0)}s</span>
-            <span className="wt-pill-sep">·</span>
-            <span className="wt-pill-accent">{frame.state.policy_code}</span>
+            <span>t = {frame.state.time_s.toFixed(1)}s</span>
           </div>
         )}
 
         <button
           className="wt-pill wt-pill-btn"
           onClick={() => setShowDiagnosticsModal(true)}
-          title="Render Modları & GPU Telemetrisi"
+          title="Grafik Kalitesi & Donanım"
         >
           <Activity size={13} className="wt-ico-green" />
           <span>{rendererStats.fps > 0 ? `${rendererStats.fps} FPS` : '-- FPS'}</span>

@@ -1,31 +1,26 @@
 import { create } from 'zustand';
-import { desktopApi, getWsUrl } from '../services/desktopApi';
+import { desktopApi, getSimWsUrl } from '../services/desktopApi';
 import type {
   CameraBookmark,
   CameraMode,
-  CatalogResponse,
   HardwareTelemetry,
-  InterruptionMode,
   OverlayFlags,
-  Policy,
   RenderMode,
   RendererStats,
   SelectionTarget,
   SessionFrame,
-  StudioTab,
-  WarehouseProfile,
 } from '../types/simulation';
 
-const BOOKMARKS_KEY = 'waretwin_desktop_camera_bookmarks_v2';
+const BOOKMARKS_KEY = 'waretwin_standalone_sim_bookmarks_v1';
 
 function loadBookmarks(): CameraBookmark[] {
   try {
     const raw = localStorage.getItem(BOOKMARKS_KEY);
     if (!raw) {
       return [
-        { id: 'bm-overview', name: 'Genel Kuşbakışı', position: [145, 92, 182], target: [90, 2, 60] },
+        { id: 'bm-overview', name: 'Genel Kuşbakışı', position: [134, 72, 178], target: [108, 2, 60] },
         { id: 'bm-pack', name: 'Paketleme & Konsolidasyon', position: [115, 28, 152], target: [98, 2, 114] },
-        { id: 'bm-z1', name: 'Bölge 1 · IND-A', position: [-26, 26, 46], target: [24, 2, 30] },
+        { id: 'bm-z1', name: 'Bölge 1 · Hassas Toplama', position: [-22, 26, 44], target: [26, 2, 32] },
         { id: 'bm-aisle', name: 'Ana Koridor İçi', position: [90, 6.5, 108], target: [90, 2.2, 22] },
       ];
     }
@@ -36,31 +31,12 @@ function loadBookmarks(): CameraBookmark[] {
 }
 
 interface StudioState {
-  tab: StudioTab;
-  catalog: CatalogResponse | null;
   frame: SessionFrame | null;
   connected: boolean;
   loading: boolean;
   error: string | null;
   hardware: HardwareTelemetry | null;
-  rtxBridgeAvailable: boolean;
-  rtxBridgeReason: string;
 
-  // Session config
-  scenario: string;
-  warehouseProfile: WarehouseProfile;
-  policy: Policy;
-  interruptionMode: InterruptionMode;
-  scenarioSeed: number;
-  searchBudget: number;
-  customCapacities: {
-    robots_per_zone: number;
-    buffer_slots_per_zone: number;
-    consolidation_slots: number;
-    packing_stations: number;
-  };
-
-  // Visual & Camera
   renderMode: RenderMode;
   rendererStats: RendererStats;
   cameraMode: CameraMode;
@@ -78,8 +54,6 @@ interface StudioState {
   showMiniMap: boolean;
   showDiagnosticsModal: boolean;
 
-  // Actions
-  setTab: (tab: StudioTab) => void;
   setRenderMode: (mode: RenderMode) => void;
   setRendererStats: (stats: RendererStats) => void;
   setCameraMode: (mode: CameraMode) => void;
@@ -94,35 +68,30 @@ interface StudioState {
   setShowMiniMap: (v: boolean) => void;
   setShowDiagnosticsModal: (v: boolean) => void;
 
-  // Backend sync
   bootstrap: () => Promise<void>;
   refreshHardware: () => Promise<void>;
-  startNewSession: (overrides?: Partial<{
-    scenario: string;
-    warehouseProfile: WarehouseProfile;
-    policy: Policy;
-    interruptionMode: InterruptionMode;
-    scenarioSeed: number;
-    searchBudget: number;
-    robots_per_zone: number;
-    buffer_slots_per_zone: number;
-    consolidation_slots: number;
-    packing_stations: number;
-  }>) => Promise<void>;
   play: (speed?: number) => Promise<void>;
   pause: () => Promise<void>;
   step: (ticks?: number) => Promise<void>;
   reset: () => Promise<void>;
-  setPolicyLive: (policy: Policy, interruptionMode?: InterruptionMode) => Promise<void>;
+  applyConfig: (cfg: {
+    robots_per_zone: number;
+    buffer_slots_per_zone: number;
+    consolidation_slots: number;
+    packing_stations: number;
+    robot_speed_mps: number;
+    belt_speed_mps: number;
+    arrival_interval_s: number;
+  }) => Promise<void>;
   injectDisruption: (kind: 'ROBOT_FAILURE' | 'BELT_STOP' | 'PACKING_FAILURE', target: string | null, durationS: number) => Promise<void>;
-  addManualOrder: (zones: string[], dueAfterS: number) => Promise<void>;
+  addManualOrder: (zones: string[]) => Promise<void>;
 }
 
 let activeWs: WebSocket | null = null;
 let reconnectTimer: number | null = null;
 
 export const useStudioStore = create<StudioState>((set, get) => {
-  function attachWebSocket(sessionId: string) {
+  function connectWs() {
     if (reconnectTimer !== null) {
       window.clearTimeout(reconnectTimer);
       reconnectTimer = null;
@@ -135,7 +104,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       }
       activeWs = null;
     }
-    const ws = new WebSocket(getWsUrl(sessionId));
+    const ws = new WebSocket(getSimWsUrl());
     activeWs = ws;
     ws.onopen = () => set({ connected: true, error: null });
     ws.onmessage = (evt) => {
@@ -143,69 +112,44 @@ export const useStudioStore = create<StudioState>((set, get) => {
         const frame = JSON.parse(evt.data) as SessionFrame;
         set({ frame, connected: true });
       } catch {
-        // ignore malformed frame
+        // ignore
       }
     };
     ws.onclose = () => {
       if (activeWs === ws) {
         set({ connected: false });
-        reconnectTimer = window.setTimeout(() => {
-          const cur = get().frame?.session_id;
-          if (cur === sessionId) attachWebSocket(sessionId);
-        }, 1200);
+        reconnectTimer = window.setTimeout(connectWs, 1000);
       }
     };
   }
 
   return {
-    tab: 'twin',
-    catalog: null,
     frame: null,
     connected: false,
     loading: true,
     error: null,
     hardware: null,
-    rtxBridgeAvailable: false,
-    rtxBridgeReason: 'Omniverse Kit RTX sunucusu şu an çalışmıyor (isteğe bağlı).',
-
-    scenario: 'large_balanced',
-    warehouseProfile: 'large_warehouse_v1',
-    policy: 'gwo_integrated',
-    interruptionMode: 'replanning',
-    scenarioSeed: 5001,
-    searchBudget: 12,
-    customCapacities: {
-      robots_per_zone: 4,
-      buffer_slots_per_zone: 6,
-      consolidation_slots: 24,
-      packing_stations: 5,
-    },
 
     renderMode: 'desktop_ultra_pbr',
     rendererStats: {
-      activeApi: 'RTX Studio PBR (WebGL 2 + HDR Bloom)',
+      activeApi: 'RTX Studio PBR · 4K Gölgeler (WebGL 2)',
       fps: 0,
       frameTimeMs: 0,
       drawCalls: 0,
       triangles: 0,
       dpr: 1.5,
-      geometries: 0,
-      textures: 0,
       jsHeapMb: null,
-      fallbackNote: null,
     },
     cameraMode: 'orbit',
     cameraCommand: null,
-    liveCameraPose: { position: [145, 92, 182], target: [90, 2, 60] },
+    liveCameraPose: { position: [134, 72, 178], target: [108, 2, 60] },
     bookmarks: loadBookmarks(),
     overlays: {
       robotTasks: true,
       orderHighlights: true,
-      conveyorReservations: true,
       safeHeadway: true,
       zoneHeatmaps: false,
       failureBeacons: true,
-      gwoPlanDiff: true,
       labels: false,
       cutawayRoof: true,
       volumetricLights: false,
@@ -216,7 +160,6 @@ export const useStudioStore = create<StudioState>((set, get) => {
     showMiniMap: true,
     showDiagnosticsModal: false,
 
-    setTab: (tab) => set({ tab }),
     setRenderMode: (renderMode) => set({ renderMode }),
     setRendererStats: (rendererStats) => set({ rendererStats }),
     setCameraMode: (cameraMode) => set({ cameraMode }),
@@ -236,7 +179,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       try {
         localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
       } catch {
-        // ignore storage failure
+        // ignore
       }
       set({ bookmarks: next });
     },
@@ -249,12 +192,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
       }
       set({ bookmarks: next });
     },
-    toggleOverlay: (key) =>
-      set((s) => ({ overlays: { ...s.overlays, [key]: !s.overlays[key] } })),
+    toggleOverlay: (key) => set((s) => ({ overlays: { ...s.overlays, [key]: !s.overlays[key] } })),
     setSelection: (selection) => set({ selection }),
     setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
-    setPresentationMode: (presentationMode) =>
-      set({ presentationMode, inspectorOpen: !presentationMode }),
+    setPresentationMode: (presentationMode) => set({ presentationMode, inspectorOpen: !presentationMode }),
     setShowMiniMap: (showMiniMap) => set({ showMiniMap }),
     setShowDiagnosticsModal: (showDiagnosticsModal) => set({ showDiagnosticsModal }),
 
@@ -263,152 +204,58 @@ export const useStudioStore = create<StudioState>((set, get) => {
         const hw = await desktopApi.hardware();
         set({ hardware: hw });
       } catch {
-        // keep last telemetry
+        // ignore
       }
     },
 
     bootstrap: async () => {
       set({ loading: true, error: null });
       try {
-        const [catalog, hw, visCaps] = await Promise.all([
-          desktopApi.catalog(),
+        const [frame, hw] = await Promise.all([
+          desktopApi.getState(),
           desktopApi.hardware().catch(() => null),
-          desktopApi.visCapabilities().catch(() => null),
         ]);
-        const rtxStream = (visCaps as { rtx_streaming?: { available?: boolean; reason?: string } } | null)?.rtx_streaming;
-        const defaultScenario = catalog.scenarios.includes('large_balanced')
-          ? 'large_balanced'
-          : (catalog.scenarios[0] ?? 'balanced');
-        set({
-          catalog,
-          hardware: hw,
-          scenario: defaultScenario,
-          rtxBridgeAvailable: Boolean(rtxStream?.available),
-          rtxBridgeReason: rtxStream?.reason ?? 'Omniverse Kit RTX sunucusu aktif değil.',
-        });
-        await get().startNewSession({ scenario: defaultScenario });
-        // Advance 25 ticks initially so the warehouse opens ALIVE with moving robots, carriers, and active GWO plan!
-        const sid = get().frame?.session_id;
-        if (sid) {
-          const stepped = await desktopApi.sendCommand(sid, { action: 'STEP', ticks: 25 });
-          set({ frame: stepped });
-          // Auto-play at 1x speed so the digital twin comes alive immediately!
-          const playing = await desktopApi.sendCommand(sid, { action: 'PLAY', speed: 1.5 });
-          set({ frame: playing });
-        }
-        set({ loading: false });
+        set({ frame, hardware: hw, loading: false });
+        connectWs();
       } catch (err) {
         set({ loading: false, error: err instanceof Error ? err.message : String(err) });
       }
     },
 
-    startNewSession: async (overrides) => {
-      const s = get();
-      const scenario = overrides?.scenario ?? s.scenario;
-      const warehouseProfile = overrides?.warehouseProfile ?? s.warehouseProfile;
-      const policy = overrides?.policy ?? s.policy;
-      const interruptionMode = overrides?.interruptionMode ?? s.interruptionMode;
-      const scenarioSeed = overrides?.scenarioSeed ?? s.scenarioSeed;
-      const searchBudget = overrides?.searchBudget ?? s.searchBudget;
-      const caps = {
-        robots_per_zone: overrides?.robots_per_zone ?? s.customCapacities.robots_per_zone,
-        buffer_slots_per_zone: overrides?.buffer_slots_per_zone ?? s.customCapacities.buffer_slots_per_zone,
-        consolidation_slots: overrides?.consolidation_slots ?? s.customCapacities.consolidation_slots,
-        packing_stations: overrides?.packing_stations ?? s.customCapacities.packing_stations,
-      };
-      const isCustom =
-        overrides?.robots_per_zone !== undefined ||
-        overrides?.buffer_slots_per_zone !== undefined ||
-        overrides?.consolidation_slots !== undefined ||
-        overrides?.packing_stations !== undefined;
-
-      set({
-        scenario,
-        warehouseProfile,
-        policy,
-        interruptionMode,
-        scenarioSeed,
-        searchBudget,
-        customCapacities: caps,
-        error: null,
-      });
-
-      const frame = await desktopApi.createSession({
-        scenario,
-        warehouse_profile: warehouseProfile,
-        policy,
-        interruption_mode: interruptionMode,
-        scenario_seed: scenarioSeed,
-        search_budget: searchBudget,
-        stress_config: isCustom ? caps : null,
-      });
-      set({ frame, selection: null });
-      attachWebSocket(frame.session_id);
-    },
-
     play: async (speed) => {
-      const sid = get().frame?.session_id;
-      if (!sid) return;
-      const frame = await desktopApi.sendCommand(sid, { action: 'PLAY', speed: speed ?? get().frame?.speed ?? 1.5 });
+      const frame = await desktopApi.sendCommand({ action: 'PLAY', speed: speed ?? get().frame?.speed ?? 1.0 });
       set({ frame });
     },
 
     pause: async () => {
-      const sid = get().frame?.session_id;
-      if (!sid) return;
-      const frame = await desktopApi.sendCommand(sid, { action: 'PAUSE' });
+      const frame = await desktopApi.sendCommand({ action: 'PAUSE' });
       set({ frame });
     },
 
-    step: async (ticks = 1) => {
-      const sid = get().frame?.session_id;
-      if (!sid) return;
-      const frame = await desktopApi.sendCommand(sid, { action: 'STEP', ticks });
+    step: async (ticks = 5) => {
+      const frame = await desktopApi.sendCommand({ action: 'STEP', ticks });
       set({ frame });
     },
 
     reset: async () => {
-      const sid = get().frame?.session_id;
-      if (!sid) return;
-      const frame = await desktopApi.sendCommand(sid, { action: 'RESET' });
+      const frame = await desktopApi.sendCommand({ action: 'RESET' });
       set({ frame, selection: null });
     },
 
-    setPolicyLive: async (policy, interruptionMode) => {
-      const sid = get().frame?.session_id;
-      set({ policy, ...(interruptionMode ? { interruptionMode } : {}) });
-      if (!sid) return;
-      const frame = await desktopApi.sendCommand(sid, {
-        action: 'SET_POLICY',
-        policy,
-        interruption_mode: interruptionMode ?? get().interruptionMode,
-      });
-      set({ frame });
+    applyConfig: async (cfg) => {
+      const frame = await desktopApi.updateConfig(cfg);
+      set({ frame, selection: null });
     },
 
     injectDisruption: async (kind, target, durationS) => {
-      const sid = get().frame?.session_id;
-      if (!sid) return;
-      const frame = await desktopApi.sendCommand(sid, {
-        action: 'INJECT',
-        kind,
-        target,
-        duration_s: durationS,
-      });
+      const frame = await desktopApi.sendCommand({ action: 'INJECT', kind, target, duration_s: durationS });
       set({ frame });
     },
 
-    addManualOrder: async (zones, dueAfterS) => {
-      const sid = get().frame?.session_id;
-      if (!sid) return;
-      const id = `MAN-${Math.floor(Date.now() % 100000)}`;
-      const frame = await desktopApi.sendCommand(sid, {
-        action: 'ADD_ORDER',
-        order_id: id,
-        zones,
-        due_after_s: dueAfterS,
-      });
-      set({ frame, selection: { kind: 'order', id } });
+    addManualOrder: async (zones) => {
+      const frame = await desktopApi.sendCommand({ action: 'ADD_ORDER', zones });
+      const newest = frame.state.orders[frame.state.orders.length - 1];
+      set({ frame, selection: newest ? { kind: 'order', id: newest.id } : null });
     },
   };
 });

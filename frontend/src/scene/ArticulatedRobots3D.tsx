@@ -2,7 +2,7 @@ import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { ResearchSnapshot, Robot, SelectionTarget } from '../types/simulation';
+import type { Robot, SelectionTarget, SimSnapshot } from '../types/simulation';
 import { getRobotWorldPose, orderColor } from './warehouseCoords';
 
 export type RobotArchetype = 'HUMANOID' | 'ARM_AMR' | 'FORK_AMR' | 'POD_AMR';
@@ -459,7 +459,7 @@ const HeterogeneousRobotUnit = memo(function HeterogeneousRobotUnit({
   onSelect,
 }: {
   robot: Robot;
-  state: ResearchSnapshot;
+  state: SimSnapshot;
   simSpeed: number;
   paused: boolean;
   selected: boolean;
@@ -685,7 +685,7 @@ export const ArticulatedRobots3D = memo(function ArticulatedRobots3D({
   showLabels,
   onSelect,
 }: {
-  state: ResearchSnapshot | null;
+  state: SimSnapshot | null;
   simSpeed: number;
   paused: boolean;
   selection: SelectionTarget | null;

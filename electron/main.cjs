@@ -14,7 +14,7 @@ app.commandLine.appendSwitch('enable-zero-copy');
 
 const DESKTOP_ROOT = path.resolve(__dirname, '..');
 const PYTHON_EXE = path.join(DESKTOP_ROOT, '.venv', 'Scripts', 'python.exe');
-const BACKEND_SCRIPT = path.join(DESKTOP_ROOT, 'backend', 'server.py');
+const BACKEND_SCRIPT = path.join(DESKTOP_ROOT, 'simulator', 'server.py');
 
 let mainWindow = null;
 let pyProc = null;
