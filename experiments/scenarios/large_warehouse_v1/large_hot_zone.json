@@ -1,0 +1,74 @@
+{
+  "name": "large_hot_zone",
+  "description": "Asymmetric workload concentrated on Z4 (IND-D, 523.7m route, 63 racks) and Z2 (IND-B, 451.7m route, 54 racks) with tight local buffer pressure.",
+  "config": {
+    "warehouse_profile": "large_warehouse_v1",
+    "tick_s": 1.0,
+    "zones": [
+      {
+        "id": "Z1",
+        "entry_m": 309.0,
+        "robots": 3,
+        "buffer_slots": 4,
+        "pick_distance_m": 52.3333
+      },
+      {
+        "id": "Z2",
+        "entry_m": 72.0,
+        "robots": 3,
+        "buffer_slots": 4,
+        "pick_distance_m": 57.3333
+      },
+      {
+        "id": "Z3",
+        "entry_m": 381.0,
+        "robots": 3,
+        "buffer_slots": 4,
+        "pick_distance_m": 56.5714
+      },
+      {
+        "id": "Z4",
+        "entry_m": 0.0,
+        "robots": 3,
+        "buffer_slots": 4,
+        "pick_distance_m": 61.5714
+      }
+    ],
+    "robot_speed_mps": 2.0,
+    "pick_s": 4.0,
+    "drop_s": 2.0,
+    "preparation_cv": 0.0,
+    "belt_length_m": 523.7,
+    "belt_speed_mps": 2.0,
+    "carrier_length_m": 1.2,
+    "safe_gap_m": 0.8,
+    "consolidation_slots": 16,
+    "packing_stations": 4,
+    "packing_s": 12.0,
+    "packing_per_item_s": 2.0,
+    "commitment_s": 5.0,
+    "replan_s": 25.0,
+    "planning_horizon_s": 450.0,
+    "reservation_horizon_s": 3600.0,
+    "battery_tasks": 10,
+    "charge_s": 30.0,
+    "charging_capacity": 12
+  },
+  "demand": {
+    "count": 16,
+    "min_items": 2,
+    "max_items": 4,
+    "distinct_zones": false,
+    "zone_weights": [
+      1.0,
+      2.5,
+      1.0,
+      3.5
+    ],
+    "interval_s": 12.0,
+    "due_after_s": 480.0
+  },
+  "incidents": [],
+  "arrivals_period_s": 192.0,
+  "drain_limit_s": 1400.0
+}

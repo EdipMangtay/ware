@@ -1,0 +1,1243 @@
+{
+  "catalog": {
+    "$defs": {
+      "InterruptionModeDescriptor": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "replanning",
+              "simple_repair"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "short_name": {
+            "title": "Short Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "short_name",
+          "description"
+        ],
+        "title": "InterruptionModeDescriptor",
+        "type": "object"
+      },
+      "PolicyDescriptor": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "fifo",
+              "order_aware",
+              "gwo_conveyor",
+              "local_search",
+              "gwo_integrated"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              "B1",
+              "B2",
+              "B3",
+              "B4",
+              "P1"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "short_name": {
+            "title": "Short Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "preparation_scope": {
+            "title": "Preparation Scope",
+            "type": "string"
+          },
+          "conveyor_scope": {
+            "title": "Conveyor Scope",
+            "type": "string"
+          },
+          "uses_search": {
+            "title": "Uses Search",
+            "type": "boolean"
+          },
+          "modifies_preparation": {
+            "title": "Modifies Preparation",
+            "type": "boolean"
+          },
+          "modifies_conveyor": {
+            "title": "Modifies Conveyor",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "short_name",
+          "description",
+          "preparation_scope",
+          "conveyor_scope",
+          "uses_search",
+          "modifies_preparation",
+          "modifies_conveyor"
+        ],
+        "title": "PolicyDescriptor",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "schema_version": {
+        "const": "2.0",
+        "default": "2.0",
+        "title": "Schema Version",
+        "type": "string"
+      },
+      "policies": {
+        "items": {
+          "enum": [
+            "fifo",
+            "order_aware",
+            "gwo_conveyor",
+            "local_search",
+            "gwo_integrated"
+          ],
+          "type": "string"
+        },
+        "title": "Policies",
+        "type": "array"
+      },
+      "policy_details": {
+        "items": {
+          "$ref": "#/$defs/PolicyDescriptor"
+        },
+        "title": "Policy Details",
+        "type": "array"
+      },
+      "interruption_modes": {
+        "items": {
+          "enum": [
+            "replanning",
+            "simple_repair"
+          ],
+          "type": "string"
+        },
+        "title": "Interruption Modes",
+        "type": "array"
+      },
+      "interruption_mode_details": {
+        "items": {
+          "$ref": "#/$defs/InterruptionModeDescriptor"
+        },
+        "title": "Interruption Mode Details",
+        "type": "array"
+      },
+      "predictors": {
+        "items": {
+          "enum": [
+            "physical",
+            "historical"
+          ],
+          "type": "string"
+        },
+        "title": "Predictors",
+        "type": "array"
+      },
+      "scenarios": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Scenarios",
+        "type": "array"
+      },
+      "warehouse_profiles": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Warehouse Profiles",
+        "type": "array"
+      }
+    },
+    "required": [
+      "policies",
+      "policy_details",
+      "interruption_modes",
+      "interruption_mode_details",
+      "scenarios"
+    ],
+    "title": "CatalogResponse",
+    "type": "object"
+  },
+  "command": {
+    "$defs": {
+      "AddOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "ADD_ORDER",
+            "title": "Action",
+            "type": "string"
+          },
+          "order_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "zones": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Zones",
+            "type": "array"
+          },
+          "due_after_s": {
+            "default": 120,
+            "exclusiveMinimum": 0,
+            "maximum": 86400,
+            "title": "Due After S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "command_id",
+          "action",
+          "order_id",
+          "zones"
+        ],
+        "title": "AddOrder",
+        "type": "object"
+      },
+      "Inject": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "INJECT",
+            "title": "Action",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ROBOT_FAILURE",
+              "BELT_STOP",
+              "PACKING_FAILURE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          },
+          "duration_s": {
+            "default": 20,
+            "exclusiveMinimum": 0,
+            "maximum": 3600,
+            "title": "Duration S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "command_id",
+          "action",
+          "kind"
+        ],
+        "title": "Inject",
+        "type": "object"
+      },
+      "Pause": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "PAUSE",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "action"
+        ],
+        "title": "Pause",
+        "type": "object"
+      },
+      "Play": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "PLAY",
+            "title": "Action",
+            "type": "string"
+          },
+          "speed": {
+            "default": 1,
+            "maximum": 20,
+            "minimum": 0.25,
+            "title": "Speed",
+            "type": "number"
+          }
+        },
+        "required": [
+          "command_id",
+          "action"
+        ],
+        "title": "Play",
+        "type": "object"
+      },
+      "Reset": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "RESET",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "action"
+        ],
+        "title": "Reset",
+        "type": "object"
+      },
+      "SetPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "SET_POLICY",
+            "title": "Action",
+            "type": "string"
+          },
+          "policy": {
+            "enum": [
+              "fifo",
+              "order_aware",
+              "gwo_conveyor",
+              "local_search",
+              "gwo_integrated"
+            ],
+            "title": "Policy",
+            "type": "string"
+          },
+          "interruption_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "replanning",
+                  "simple_repair"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Interruption Mode"
+          }
+        },
+        "required": [
+          "command_id",
+          "action",
+          "policy"
+        ],
+        "title": "SetPolicy",
+        "type": "object"
+      },
+      "Step": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command Id",
+            "type": "string"
+          },
+          "action": {
+            "const": "STEP",
+            "title": "Action",
+            "type": "string"
+          },
+          "ticks": {
+            "default": 1,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Ticks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "action"
+        ],
+        "title": "Step",
+        "type": "object"
+      }
+    },
+    "discriminator": {
+      "mapping": {
+        "ADD_ORDER": "#/$defs/AddOrder",
+        "INJECT": "#/$defs/Inject",
+        "PAUSE": "#/$defs/Pause",
+        "PLAY": "#/$defs/Play",
+        "RESET": "#/$defs/Reset",
+        "SET_POLICY": "#/$defs/SetPolicy",
+        "STEP": "#/$defs/Step"
+      },
+      "propertyName": "action"
+    },
+    "oneOf": [
+      {
+        "$ref": "#/$defs/Play"
+      },
+      {
+        "$ref": "#/$defs/Pause"
+      },
+      {
+        "$ref": "#/$defs/Step"
+      },
+      {
+        "$ref": "#/$defs/Reset"
+      },
+      {
+        "$ref": "#/$defs/SetPolicy"
+      },
+      {
+        "$ref": "#/$defs/Inject"
+      },
+      {
+        "$ref": "#/$defs/AddOrder"
+      }
+    ]
+  },
+  "create": {
+    "$defs": {
+      "ScheduledFault": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "ROBOT_FAILURE",
+              "BELT_STOP",
+              "PACKING_FAILURE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          },
+          "at_s": {
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "At S",
+            "type": "number"
+          },
+          "duration_s": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 600.0,
+            "title": "Duration S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "at_s",
+          "duration_s"
+        ],
+        "title": "ScheduledFault",
+        "type": "object"
+      },
+      "StressConfig": {
+        "additionalProperties": false,
+        "description": "Explicit physical & demand scenario overrides (requires a new session).",
+        "properties": {
+          "order_count": {
+            "anyOf": [
+              {
+                "maximum": 300,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order Count"
+          },
+          "arrival_interval_s": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Arrival Interval S"
+          },
+          "multi_zone_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Multi Zone Ratio"
+          },
+          "zone_weights": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Zone Weights"
+          },
+          "robots_per_zone": {
+            "anyOf": [
+              {
+                "maximum": 16,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Robots Per Zone"
+          },
+          "buffer_slots_per_zone": {
+            "anyOf": [
+              {
+                "maximum": 16,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Buffer Slots Per Zone"
+          },
+          "consolidation_slots": {
+            "anyOf": [
+              {
+                "maximum": 120,
+                "minimum": 4,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Consolidation Slots"
+          },
+          "packing_stations": {
+            "anyOf": [
+              {
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Packing Stations"
+          },
+          "charging_capacity": {
+            "anyOf": [
+              {
+                "maximum": 16,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Charging Capacity"
+          },
+          "packing_s": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Packing S"
+          },
+          "belt_speed_mps": {
+            "anyOf": [
+              {
+                "maximum": 2.4,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Belt Speed Mps"
+          },
+          "safe_gap_m": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.2,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Safe Gap M"
+          },
+          "preparation_cv": {
+            "anyOf": [
+              {
+                "maximum": 0.8,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preparation Cv"
+          },
+          "scheduled_faults": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/ScheduledFault"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled Faults"
+          }
+        },
+        "title": "StressConfig",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "warehouse_profile": {
+        "anyOf": [
+          {
+            "enum": [
+              "benchmark_4zone",
+              "large_warehouse_v1"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Warehouse Profile"
+      },
+      "scenario": {
+        "default": "balanced",
+        "pattern": "^[a-z_]+$",
+        "title": "Scenario",
+        "type": "string"
+      },
+      "scenario_seed": {
+        "default": 42,
+        "title": "Scenario Seed",
+        "type": "integer"
+      },
+      "algorithm_seed": {
+        "default": 7,
+        "title": "Algorithm Seed",
+        "type": "integer"
+      },
+      "policy": {
+        "default": "fifo",
+        "enum": [
+          "fifo",
+          "order_aware",
+          "gwo_conveyor",
+          "local_search",
+          "gwo_integrated"
+        ],
+        "title": "Policy",
+        "type": "string"
+      },
+      "interruption_mode": {
+        "default": "replanning",
+        "enum": [
+          "replanning",
+          "simple_repair"
+        ],
+        "title": "Interruption Mode",
+        "type": "string"
+      },
+      "predictor": {
+        "default": "historical",
+        "enum": [
+          "physical",
+          "historical"
+        ],
+        "title": "Predictor",
+        "type": "string"
+      },
+      "search_budget": {
+        "default": 12,
+        "maximum": 128,
+        "minimum": 1,
+        "title": "Search Budget",
+        "type": "integer"
+      },
+      "population_size": {
+        "anyOf": [
+          {
+            "maximum": 256,
+            "minimum": 3,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Population Size"
+      },
+      "time_limit_ms": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "maximum": 2000,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Time Limit Ms"
+      },
+      "planning_horizon_s": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "maximum": 3600,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Planning Horizon S"
+      },
+      "replan_s": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "maximum": 600,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Replan S"
+      },
+      "commitment_s": {
+        "anyOf": [
+          {
+            "maximum": 60,
+            "minimum": 0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Commitment S"
+      },
+      "stress_config": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/StressConfig"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "title": "CreateSession",
+    "type": "object"
+  },
+  "frame": {
+    "$defs": {
+      "Snapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": "2.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "tick": {
+            "title": "Tick",
+            "type": "integer"
+          },
+          "time_s": {
+            "title": "Time S",
+            "type": "number"
+          },
+          "tick_s": {
+            "title": "Tick S",
+            "type": "number"
+          },
+          "policy": {
+            "enum": [
+              "fifo",
+              "order_aware",
+              "gwo_conveyor",
+              "local_search",
+              "gwo_integrated"
+            ],
+            "title": "Policy",
+            "type": "string"
+          },
+          "policy_code": {
+            "enum": [
+              "B1",
+              "B2",
+              "B3",
+              "B4",
+              "P1"
+            ],
+            "title": "Policy Code",
+            "type": "string"
+          },
+          "interruption_mode": {
+            "default": "replanning",
+            "enum": [
+              "replanning",
+              "simple_repair"
+            ],
+            "title": "Interruption Mode",
+            "type": "string"
+          },
+          "predictor": {
+            "default": "historical",
+            "enum": [
+              "physical",
+              "historical"
+            ],
+            "title": "Predictor",
+            "type": "string"
+          },
+          "search_budget": {
+            "default": 12,
+            "title": "Search Budget",
+            "type": "integer"
+          },
+          "population_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Population Size"
+          },
+          "time_limit_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time Limit Ms"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "scenario_seed": {
+            "title": "Scenario Seed",
+            "type": "integer"
+          },
+          "algorithm_seed": {
+            "title": "Algorithm Seed",
+            "type": "integer"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "orders": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "robots": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Robots",
+            "type": "array"
+          },
+          "carriers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
+          "packages": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Packages",
+            "type": "array"
+          },
+          "packing": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Packing",
+            "type": "array"
+          },
+          "zones": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Zones",
+            "type": "array"
+          },
+          "belt": {
+            "additionalProperties": true,
+            "title": "Belt",
+            "type": "object"
+          },
+          "consolidation": {
+            "additionalProperties": true,
+            "title": "Consolidation",
+            "type": "object"
+          },
+          "reservations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Reservations",
+            "type": "array"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Schedule"
+          },
+          "plan_timeline": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Plan Timeline",
+            "type": "array"
+          },
+          "reservation_timeline": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Reservation Timeline",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "decisions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "finished": {
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "topology": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topology"
+          }
+        },
+        "required": [
+          "schema_version",
+          "tick",
+          "time_s",
+          "tick_s",
+          "policy",
+          "policy_code",
+          "scenario",
+          "scenario_seed",
+          "algorithm_seed",
+          "config",
+          "orders",
+          "items",
+          "tasks",
+          "robots",
+          "carriers",
+          "packages",
+          "packing",
+          "zones",
+          "belt",
+          "consolidation",
+          "reservations",
+          "events",
+          "decisions",
+          "metrics",
+          "finished"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "type": {
+        "const": "SNAPSHOT",
+        "default": "SNAPSHOT",
+        "title": "Type",
+        "type": "string"
+      },
+      "session_id": {
+        "title": "Session Id",
+        "type": "string"
+      },
+      "revision": {
+        "title": "Revision",
+        "type": "integer"
+      },
+      "generation": {
+        "title": "Generation",
+        "type": "integer"
+      },
+      "paused": {
+        "title": "Paused",
+        "type": "boolean"
+      },
+      "speed": {
+        "title": "Speed",
+        "type": "number"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Error"
+      },
+      "state": {
+        "$ref": "#/$defs/Snapshot"
+      }
+    },
+    "required": [
+      "session_id",
+      "revision",
+      "generation",
+      "paused",
+      "speed",
+      "error",
+      "state"
+    ],
+    "title": "SessionFrame",
+    "type": "object"
+  }
+}

@@ -1,0 +1,31 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 1
+    subLayers = [
+        @./layers/scientific_overlays.usda@,
+        @./layers/dynamic_actors.usda@,
+        @./layers/static_facility.usda@,
+        @./layers/architecture.usda@,
+        @./layers/materials.usda@
+    ]
+    upAxis = "Y"
+)
+
+over "World" (
+    "WareTwin Authoritative Industrial Digital Twin Stage | layout_id=waretwin-large-conveyor-v2 | layout_sha256=94150d2da128a64e7ce23553cf57a05ff1df06850d965c2389c9fa48fe6fa43c"
+)
+{
+    def "Cameras"
+    {
+        def Camera "OverviewCamera"
+        {
+            float2 clippingRange = (0.2, 2000)
+            float focalLength = 35
+            float3 xformOp:rotateXYZ = (-36, 21, 0)
+            double3 xformOp:translate = (148, 128, 206)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        }
+    }
+}
+

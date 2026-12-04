@@ -1,0 +1,16 @@
+# Python environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Electron dependencies & build output
+frontend/node_modules/
+frontend/dist/
+
+# Runtime logs, live results, and local exports
+results/
+exports/
+*.log
+.DS_Store
+Thumbs.db

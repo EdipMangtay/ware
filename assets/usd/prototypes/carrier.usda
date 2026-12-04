@@ -1,0 +1,101 @@
+#usda 1.0
+(
+    defaultPrim = "ConveyorCarrier"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "ConveyorCarrier"
+{
+    def Scope "Materials"
+    {
+        def Material "RobotAccentTeal"
+        {
+            token outputs:surface.connect = </ConveyorCarrier/Materials/RobotAccentTeal/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.08, 0.72, 0.65)
+                color3f inputs:emissiveColor = (0.05, 0.45, 0.4)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.25
+                float inputs:opacity = 1
+                float inputs:roughness = 0.3
+                token outputs:surface
+            }
+        }
+
+        def Material "RobotChassis"
+        {
+            token outputs:surface.connect = </ConveyorCarrier/Materials/RobotChassis/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.15, 0.2, 0.25)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.68
+                float inputs:opacity = 1
+                float inputs:roughness = 0.34
+                token outputs:surface
+            }
+        }
+
+        def Material "CartonBrown"
+        {
+            token outputs:surface.connect = </ConveyorCarrier/Materials/CartonBrown/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.76, 0.59, 0.36)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.76
+                token outputs:surface
+            }
+        }
+    }
+
+    def Cube "Tote" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        rel material:binding = </ConveyorCarrier/Materials/RobotAccentTeal>
+        color3f[] primvars:displayColor = [(0.08, 0.72, 0.65)]
+        double size = 1
+        float3 xformOp:scale = (1.2, 0.44, 0.84)
+        double3 xformOp:translate = (0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "Tray" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        rel material:binding = </ConveyorCarrier/Materials/RobotChassis>
+        color3f[] primvars:displayColor = [(0.15, 0.2, 0.25)]
+        double size = 1
+        float3 xformOp:scale = (0.98, 0.04, 0.64)
+        double3 xformOp:translate = (0, 0.24, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "ItemCarton" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        rel material:binding = </ConveyorCarrier/Materials/CartonBrown>
+        color3f[] primvars:displayColor = [(0.76, 0.59, 0.36)]
+        double size = 1
+        float3 xformOp:scale = (0.76, 0.28, 0.52)
+        double3 xformOp:translate = (0, 0.36, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}
+

@@ -1,0 +1,51 @@
+#usda 1.0
+(
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "World"
+{
+    def Xform "ScientificOverlays"
+    {
+        custom string waretwin:assetRole = "scientific_overlay"
+        custom string waretwin:resourceKind = "scientific_overlays_root"
+
+        def Scope "RobotTaskLinks"
+        {
+        }
+
+        def Scope "OrderHighlights"
+        {
+        }
+
+        def Scope "ConveyorReservations"
+        {
+        }
+
+        def Scope "SafeDistanceEnvelopes"
+        {
+        }
+
+        def Scope "ZoneHeatmaps"
+        {
+        }
+
+        def Scope "BufferSaturation"
+        {
+        }
+
+        def Scope "ConsolidationOccupancy"
+        {
+        }
+
+        def Scope "FailureAlerts"
+        {
+        }
+
+        def Scope "GwoPlanDiff"
+        {
+        }
+    }
+}
+

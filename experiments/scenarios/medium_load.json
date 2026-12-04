@@ -1,0 +1,13 @@
+{
+  "name": "medium_load",
+  "demand": {
+    "count": 16,
+    "interval_s": 4.5,
+    "min_items": 1,
+    "max_items": 3,
+    "due_after_s": 130
+  },
+  "arrivals_period_s": 72.0,
+  "drain_limit_s": 828.0,
+  "horizon_s": 900.0
+}

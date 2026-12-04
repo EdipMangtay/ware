@@ -1,0 +1,46 @@
+[package]
+title = "WareTwin RTX Digital Twin (Local Workstation)"
+version = "1.0.0"
+description = "Interactive Windows/Linux RTX workstation desktop viewport for WareTwin OpenUSD Digital Twin"
+keywords = ["experience", "app", "rtx", "workstation", "openusd"]
+
+[dependencies]
+"omni.kit.uiapp" = {}
+"omni.usd" = {}
+"omni.hydra.rtx" = {}
+"omni.kit.renderer.core" = {}
+"omni.kit.renderer.capture" = {}
+"omni.kit.viewport.window" = {}
+"omni.kit.viewport.utility" = {}
+"omni.kit.viewport.actions" = {}
+"omni.kit.manipulator.camera" = {}
+"omni.kit.livestream.app" = {}
+"omni.kit.livestream.webrtc" = {}
+"waretwin.digital_twin" = {}
+
+[settings]
+app.name = "WareTwin-RTX-Workstation"
+app.version = "1.0.0"
+app.window.title = "WareTwin — NVIDIA Omniverse RTX Digital Twin"
+app.window.width = 1920
+app.window.height = 1080
+app.window.headless = false
+
+persistent.rtx.modes.rt2.enabled = true
+persistent.rtx.modes.pt.enabled = true
+rtx.rendermode = "RayTracedLighting"
+rtx.directLighting.sampledLighting.enabled = true
+rtx.reflections.enabled = true
+rtx.indirectDiffuse.enabled = true
+rtx.post.tonemap.op = 6
+rtx.post.tonemap.enable = true
+rtx.post.dlss.execMode = 2
+
+exts."omni.kit.livestream.app".primaryStream.signalPort = 49100
+exts."omni.kit.livestream.webrtc".port = 49100
+exts."waretwin.digital_twin".apiBaseUrl = "http://127.0.0.1:8000"
+exts."waretwin.digital_twin".stagePath = "${app}/../../../assets/usd/waretwin_warehouse.usda"
+exts."waretwin.digital_twin".controlHost = "127.0.0.1"
+exts."waretwin.digital_twin".controlPort = 8211
+exts."waretwin.digital_twin".signalingPort = 49100
+exts."waretwin.digital_twin".defaultRtxMode = "rt2"

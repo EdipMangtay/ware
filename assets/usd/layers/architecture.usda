@@ -1,0 +1,1158 @@
+#usda 1.0
+(
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "World"
+{
+    def Xform "Architecture" (
+        variants = {
+            string cutawayMode = "cutaway"
+        }
+        prepend variantSets = "cutawayMode"
+    )
+    {
+        custom string waretwin:assetRole = "decorative"
+
+        def Cube "ConcreteFloor"
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Materials/ConcreteFloor>
+            color3f[] primvars:displayColor = [(0.38, 0.41, 0.43)]
+            double size = 1
+            custom string waretwin:assetRole = "decorative"
+            float3 xformOp:scale = (180, 0.3, 120)
+            double3 xformOp:translate = (90, -0.15, 60)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "ExteriorApron"
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Materials/ExteriorApron>
+            color3f[] primvars:displayColor = [(0.24, 0.27, 0.29)]
+            double size = 1
+            custom string waretwin:assetRole = "decorative"
+            float3 xformOp:scale = (206, 0.2, 146)
+            double3 xformOp:translate = (90, -0.26, 60)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Scope "StructuralColumns"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def Cube "COL_0_0"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (0.5, 7, 0.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_0_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (0.5, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_0_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (0.5, 7, 119.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_1_0"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (45, 7, 0.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_1_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (45, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_1_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (45, 7, 119.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_2_0"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (90, 7, 0.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_2_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (90, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_2_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (90, 7, 119.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_3_0"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (135, 7, 0.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_3_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (135, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_3_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (135, 7, 119.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_4_0"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (179.5, 7, 0.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_4_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (179.5, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "COL_4_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.55, 14, 0.55)
+                double3 xformOp:translate = (179.5, 7, 119.5)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Scope "RoofTrusses"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def Cube "Truss_01"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (20, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_02"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (40, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_03"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (60, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_04"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (80, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_05"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (100, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_06"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (120, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_07"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (140, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Truss_08"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/StructuralSteel>
+                color3f[] primvars:displayColor = [(0.23, 0.3, 0.35)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (0.32, 0.65, 119)
+                double3 xformOp:translate = (160, 13.2, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Scope "IndustrialLighting"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def DomeLight "AmbientDome"
+            {
+                color3f inputs:color = (0.84, 0.9, 0.96)
+                float inputs:intensity = 0.42
+                custom string waretwin:assetRole = "decorative"
+            }
+
+            def DistantLight "SkylightKey"
+            {
+                float inputs:angle = 2.5
+                color3f inputs:color = (1, 0.96, 0.9)
+                float inputs:intensity = 1.65
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-52, 28, 0)
+                uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_1_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (20, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_1_1"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (20, 12.620000000000001, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_1_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (20, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_1_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (20, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_1_3"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (20, 12.620000000000001, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_1_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (20, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_1_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (20, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_1_5"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (20, 12.620000000000001, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_2_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (40, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_2_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (40, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_2_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (40, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_2_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (40, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_2_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (40, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_3_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (60, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_3_1"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (60, 12.620000000000001, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_3_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (60, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_3_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (60, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_3_3"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (60, 12.620000000000001, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_3_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (60, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_3_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (60, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_3_5"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (60, 12.620000000000001, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_4_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (80, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_4_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (80, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_4_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (80, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_4_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (80, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_4_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (80, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_5_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (100, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_5_1"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (100, 12.620000000000001, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_5_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (100, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_5_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (100, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_5_3"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (100, 12.620000000000001, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_5_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (100, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_5_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (100, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_5_5"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (100, 12.620000000000001, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_6_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (120, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_6_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (120, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_6_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (120, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_6_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (120, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_6_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (120, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_7_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (140, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_7_1"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (140, 12.620000000000001, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_7_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (140, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_7_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (140, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_7_3"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (140, 12.620000000000001, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_7_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (140, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_7_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (140, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def RectLight "HighBayLight_7_5"
+            {
+                color3f inputs:color = (0.95, 0.98, 1)
+                float inputs:exposure = 0
+                float inputs:height = 1
+                float inputs:intensity = 420
+                float inputs:width = 2.2
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:rotateXYZ = (-90, 0, 0)
+                double3 xformOp:translate = (140, 12.620000000000001, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            }
+
+            def Cube "HighBayHousing_8_1"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (160, 12.75, 20)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_8_2"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (160, 12.75, 40)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_8_3"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (160, 12.75, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_8_4"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (160, 12.75, 80)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "HighBayHousing_8_5"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/EmissiveLedWhite>
+                color3f[] primvars:displayColor = [(0.95, 0.98, 1)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (1.4, 0.14, 0.65)
+                double3 xformOp:translate = (160, 12.75, 100)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Scope "SafetyMarkings"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def Cube "Walkway_00"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/SafetyYellow>
+                color3f[] primvars:displayColor = [(0.91, 0.73, 0.19)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (8, 0.01, 106)
+                double3 xformOp:translate = (90, 0.012, 55)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Parking_00"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/ConveyorRailSteel>
+                color3f[] primvars:displayColor = [(0.56, 0.63, 0.67)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                float3 xformOp:scale = (172, 0.01, 4)
+                double3 xformOp:translate = (90, 0.01, 111)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Scope "MaintenanceSignage"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def Cube "Sign_00"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/SafetyYellow>
+                color3f[] primvars:displayColor = [(0.91, 0.73, 0.19)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                custom string waretwin:signText = "WARETWIN INDUSTRIAL AUTOMATION HALL · 180x120M"
+                float3 xformOp:scale = (8, 1.2, 0.18)
+                double3 xformOp:translate = (90, 9.5, 1.2)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Sign_01"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/SafetyYellow>
+                color3f[] primvars:displayColor = [(0.91, 0.73, 0.19)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                custom string waretwin:signText = "CONSOLIDATION & PACKING OPERATIONS · HARD HAT & HIGH-VIS ZONE"
+                float3 xformOp:scale = (8, 1.2, 0.18)
+                double3 xformOp:translate = (90, 9.5, 118.8)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Sign_02"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/SafetyYellow>
+                color3f[] primvars:displayColor = [(0.91, 0.73, 0.19)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                custom string waretwin:signText = "WEST CONVEYOR INDUCTION · KEEP CLEAR"
+                float3 xformOp:scale = (0.18, 1.2, 8)
+                double3 xformOp:translate = (1.2, 7.5, 58)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "Sign_03"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/SafetyYellow>
+                color3f[] primvars:displayColor = [(0.91, 0.73, 0.19)]
+                double size = 1
+                custom string waretwin:assetRole = "decorative"
+                custom string waretwin:signText = "EAST CONVEYOR INDUCTION · KEEP CLEAR"
+                float3 xformOp:scale = (0.18, 1.2, 8)
+                double3 xformOp:translate = (178.8, 7.5, 58)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Walls"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def Cube "NorthWall"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/WallCladding>
+                double size = 1
+                float3 xformOp:scale = (180, 14, 0.36)
+                double3 xformOp:translate = (90, 7, -0.18)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "SouthWall"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/WallCladding>
+                double size = 1
+                float3 xformOp:scale = (180, 14, 0.36)
+                double3 xformOp:translate = (90, 7, 120.18)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "WestWall"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/WallCladding>
+                double size = 1
+                float3 xformOp:scale = (0.36, 14, 120)
+                double3 xformOp:translate = (-0.18, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Cube "EastWall"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/WallCladding>
+                double size = 1
+                float3 xformOp:scale = (0.36, 14, 120)
+                double3 xformOp:translate = (180.18, 7, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Roof"
+        {
+            custom string waretwin:assetRole = "decorative"
+
+            def Cube "RoofDeck"
+            {
+                float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+                rel material:binding = </World/Materials/RoofDeck>
+                double size = 1
+                float3 xformOp:scale = (180.8, 0.3, 120.8)
+                double3 xformOp:translate = (90, 14.15, 60)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+        variantSet "cutawayMode" = {
+            "cutaway" {
+                over "Roof"
+                {
+                    token visibility = "invisible"
+                }
+
+                over "Walls"
+                {
+                    over "SouthWall"
+                    {
+                        token visibility = "invisible"
+                    }
+
+                    over "EastWall"
+                    {
+                        token visibility = "invisible"
+                    }
+                }
+
+            }
+            "enclosed" {
+
+            }
+        }
+    }
+}
+

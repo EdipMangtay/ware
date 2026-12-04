@@ -1,0 +1,68 @@
+{
+  "name": "large_balanced",
+  "description": "Balanced 4-zone demand across all 247 racks of the 180x120m large warehouse (523.7m perimeter conveyor, 16 robots, 20 SORT-01..05 slots, 5 PACK-01..05 stations, 16 chargers).",
+  "config": {
+    "warehouse_profile": "large_warehouse_v1",
+    "tick_s": 1.0,
+    "zones": [
+      {
+        "id": "Z1",
+        "entry_m": 309.0,
+        "robots": 4,
+        "buffer_slots": 6,
+        "pick_distance_m": 52.3333
+      },
+      {
+        "id": "Z2",
+        "entry_m": 72.0,
+        "robots": 4,
+        "buffer_slots": 6,
+        "pick_distance_m": 57.3333
+      },
+      {
+        "id": "Z3",
+        "entry_m": 381.0,
+        "robots": 4,
+        "buffer_slots": 6,
+        "pick_distance_m": 56.5714
+      },
+      {
+        "id": "Z4",
+        "entry_m": 0.0,
+        "robots": 4,
+        "buffer_slots": 6,
+        "pick_distance_m": 61.5714
+      }
+    ],
+    "robot_speed_mps": 2.0,
+    "pick_s": 4.0,
+    "drop_s": 2.0,
+    "preparation_cv": 0.0,
+    "belt_length_m": 523.7,
+    "belt_speed_mps": 2.0,
+    "carrier_length_m": 1.2,
+    "safe_gap_m": 0.8,
+    "consolidation_slots": 20,
+    "packing_stations": 5,
+    "packing_s": 12.0,
+    "packing_per_item_s": 2.0,
+    "commitment_s": 5.0,
+    "replan_s": 25.0,
+    "planning_horizon_s": 450.0,
+    "reservation_horizon_s": 3600.0,
+    "battery_tasks": 10,
+    "charge_s": 30.0,
+    "charging_capacity": 16
+  },
+  "demand": {
+    "count": 16,
+    "min_items": 2,
+    "max_items": 4,
+    "distinct_zones": true,
+    "interval_s": 14.0,
+    "due_after_s": 420.0
+  },
+  "incidents": [],
+  "arrivals_period_s": 224.0,
+  "drain_limit_s": 1200.0
+}

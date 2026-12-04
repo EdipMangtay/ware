@@ -1,0 +1,579 @@
+#usda 1.0
+(
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "World"
+{
+    def Scope "Materials"
+    {
+        def Material "ConcreteFloor"
+        {
+            token outputs:surface.connect = </World/Materials/ConcreteFloor/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.38, 0.41, 0.43)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.04
+                float inputs:opacity = 1
+                float inputs:roughness = 0.78
+                token outputs:surface
+            }
+        }
+
+        def Material "ExteriorApron"
+        {
+            token outputs:surface.connect = </World/Materials/ExteriorApron/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.24, 0.27, 0.29)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.02
+                float inputs:opacity = 1
+                float inputs:roughness = 0.88
+                token outputs:surface
+            }
+        }
+
+        def Material "WallCladding"
+        {
+            token outputs:surface.connect = </World/Materials/WallCladding/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.48, 0.53, 0.57)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.28
+                float inputs:opacity = 1
+                float inputs:roughness = 0.62
+                token outputs:surface
+            }
+        }
+
+        def Material "RoofDeck"
+        {
+            token outputs:surface.connect = </World/Materials/RoofDeck/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.32, 0.37, 0.41)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.35
+                float inputs:opacity = 1
+                float inputs:roughness = 0.68
+                token outputs:surface
+            }
+        }
+
+        def Material "StructuralSteel"
+        {
+            token outputs:surface.connect = </World/Materials/StructuralSteel/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.23, 0.3, 0.35)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.78
+                float inputs:opacity = 1
+                float inputs:roughness = 0.42
+                token outputs:surface
+            }
+        }
+
+        def Material "RackUprightBlue"
+        {
+            token outputs:surface.connect = </World/Materials/RackUprightBlue/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.11, 0.28, 0.46)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.62
+                float inputs:opacity = 1
+                float inputs:roughness = 0.38
+                token outputs:surface
+            }
+        }
+
+        def Material "RackBeamOrange"
+        {
+            token outputs:surface.connect = </World/Materials/RackBeamOrange/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.86, 0.41, 0.08)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.45
+                float inputs:opacity = 1
+                float inputs:roughness = 0.36
+                token outputs:surface
+            }
+        }
+
+        def Material "PalletWood"
+        {
+            token outputs:surface.connect = </World/Materials/PalletWood/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.64, 0.49, 0.31)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.02
+                float inputs:opacity = 1
+                float inputs:roughness = 0.82
+                token outputs:surface
+            }
+        }
+
+        def Material "CartonBrown"
+        {
+            token outputs:surface.connect = </World/Materials/CartonBrown/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.76, 0.59, 0.36)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.76
+                token outputs:surface
+            }
+        }
+
+        def Material "ConveyorBeltRubber"
+        {
+            token outputs:surface.connect = </World/Materials/ConveyorBeltRubber/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.17, 0.21, 0.24)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.12
+                float inputs:opacity = 1
+                float inputs:roughness = 0.72
+                token outputs:surface
+            }
+        }
+
+        def Material "ConveyorBeltStopped"
+        {
+            token outputs:surface.connect = </World/Materials/ConveyorBeltStopped/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.48, 0.14, 0.19)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.14
+                float inputs:opacity = 1
+                float inputs:roughness = 0.68
+                token outputs:surface
+            }
+        }
+
+        def Material "ConveyorRailGold"
+        {
+            token outputs:surface.connect = </World/Materials/ConveyorRailGold/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8, 0.65, 0.36)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.76
+                float inputs:opacity = 1
+                float inputs:roughness = 0.35
+                token outputs:surface
+            }
+        }
+
+        def Material "ConveyorRailSteel"
+        {
+            token outputs:surface.connect = </World/Materials/ConveyorRailSteel/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.56, 0.63, 0.67)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.74
+                float inputs:opacity = 1
+                float inputs:roughness = 0.38
+                token outputs:surface
+            }
+        }
+
+        def Material "ConveyorLegDark"
+        {
+            token outputs:surface.connect = </World/Materials/ConveyorLegDark/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.22, 0.3, 0.34)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.68
+                float inputs:opacity = 1
+                float inputs:roughness = 0.46
+                token outputs:surface
+            }
+        }
+
+        def Material "WorkbenchTop"
+        {
+            token outputs:surface.connect = </World/Materials/WorkbenchTop/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.7, 0.75, 0.75)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.35
+                float inputs:opacity = 1
+                float inputs:roughness = 0.45
+                token outputs:surface
+            }
+        }
+
+        def Material "WorkbenchCabinet"
+        {
+            token outputs:surface.connect = </World/Materials/WorkbenchCabinet/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.19, 0.31, 0.38)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.42
+                float inputs:opacity = 1
+                float inputs:roughness = 0.48
+                token outputs:surface
+            }
+        }
+
+        def Material "ChargerBody"
+        {
+            token outputs:surface.connect = </World/Materials/ChargerBody/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.31, 0.36)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.58
+                float inputs:opacity = 1
+                float inputs:roughness = 0.4
+                token outputs:surface
+            }
+        }
+
+        def Material "RobotChassis"
+        {
+            token outputs:surface.connect = </World/Materials/RobotChassis/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.15, 0.2, 0.25)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.68
+                float inputs:opacity = 1
+                float inputs:roughness = 0.34
+                token outputs:surface
+            }
+        }
+
+        def Material "RobotShell"
+        {
+            token outputs:surface.connect = </World/Materials/RobotShell/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.86, 0.9, 0.93)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.22
+                float inputs:opacity = 1
+                float inputs:roughness = 0.28
+                token outputs:surface
+            }
+        }
+
+        def Material "RobotAccentTeal"
+        {
+            token outputs:surface.connect = </World/Materials/RobotAccentTeal/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.08, 0.72, 0.65)
+                color3f inputs:emissiveColor = (0.05, 0.45, 0.4)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.25
+                float inputs:opacity = 1
+                float inputs:roughness = 0.3
+                token outputs:surface
+            }
+        }
+
+        def Material "SafetyYellow"
+        {
+            token outputs:surface.connect = </World/Materials/SafetyYellow/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.91, 0.73, 0.19)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.08
+                float inputs:opacity = 1
+                float inputs:roughness = 0.52
+                token outputs:surface
+            }
+        }
+
+        def Material "HazardAmber"
+        {
+            token outputs:surface.connect = </World/Materials/HazardAmber/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.86, 0.52, 0.12)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.1
+                float inputs:opacity = 1
+                float inputs:roughness = 0.48
+                token outputs:surface
+            }
+        }
+
+        def Material "DockDoor"
+        {
+            token outputs:surface.connect = </World/Materials/DockDoor/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.3, 0.37, 0.42)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.55
+                float inputs:opacity = 1
+                float inputs:roughness = 0.45
+                token outputs:surface
+            }
+        }
+
+        def Material "EmissiveLedWhite"
+        {
+            token outputs:surface.connect = </World/Materials/EmissiveLedWhite/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.95, 0.98, 1)
+                color3f inputs:emissiveColor = (3.2, 3.4, 3.6)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.2
+                token outputs:surface
+            }
+        }
+
+        def Material "EmissiveGreen"
+        {
+            token outputs:surface.connect = </World/Materials/EmissiveGreen/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.18, 0.85, 0.58)
+                color3f inputs:emissiveColor = (0.45, 1.8, 1.1)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.25
+                token outputs:surface
+            }
+        }
+
+        def Material "EmissiveRed"
+        {
+            token outputs:surface.connect = </World/Materials/EmissiveRed/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.95, 0.22, 0.32)
+                color3f inputs:emissiveColor = (2.2, 0.35, 0.45)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.25
+                token outputs:surface
+            }
+        }
+
+        def Material "EmissiveCyan"
+        {
+            token outputs:surface.connect = </World/Materials/EmissiveCyan/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.22, 0.74, 0.97)
+                color3f inputs:emissiveColor = (0.45, 1.4, 2)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.25
+                token outputs:surface
+            }
+        }
+
+        def Material "EmissiveSelection"
+        {
+            token outputs:surface.connect = </World/Materials/EmissiveSelection/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.98, 0.85, 0.28)
+                color3f inputs:emissiveColor = (2, 1.6, 0.35)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.22
+                token outputs:surface
+            }
+        }
+
+        def Material "Zone1Mat"
+        {
+            token outputs:surface.connect = </World/Materials/Zone1Mat/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.051, 0.58, 0.533)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.08
+                float inputs:opacity = 0.24
+                float inputs:roughness = 0.62
+                token outputs:surface
+            }
+        }
+
+        def Material "Zone2Mat"
+        {
+            token outputs:surface.connect = </World/Materials/Zone2Mat/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.851, 0.467, 0.024)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.08
+                float inputs:opacity = 0.24
+                float inputs:roughness = 0.62
+                token outputs:surface
+            }
+        }
+
+        def Material "Zone3Mat"
+        {
+            token outputs:surface.connect = </World/Materials/Zone3Mat/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.02, 0.588, 0.412)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.08
+                float inputs:opacity = 0.24
+                float inputs:roughness = 0.62
+                token outputs:surface
+            }
+        }
+
+        def Material "Zone4Mat"
+        {
+            token outputs:surface.connect = </World/Materials/Zone4Mat/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.486, 0.227, 0.929)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.08
+                float inputs:opacity = 0.24
+                float inputs:roughness = 0.62
+                token outputs:surface
+            }
+        }
+
+        def Material "OverlayHeatmapLow"
+        {
+            token outputs:surface.connect = </World/Materials/OverlayHeatmapLow/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.1, 0.78, 0.52)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 0.28
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+
+        def Material "OverlayHeatmapHigh"
+        {
+            token outputs:surface.connect = </World/Materials/OverlayHeatmapHigh/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.95, 0.25, 0.28)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 0.45
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+
+        def Material "OverlayReservation"
+        {
+            token outputs:surface.connect = </World/Materials/OverlayReservation/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.82, 0.96)
+                color3f inputs:emissiveColor = (0.25, 0.9, 1.2)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.1
+                float inputs:opacity = 0.42
+                float inputs:roughness = 0.3
+                token outputs:surface
+            }
+        }
+    }
+}
+
