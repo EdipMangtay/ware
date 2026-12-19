@@ -8,7 +8,10 @@ Tracks progress of the WareTwin optimization & decision-layer milestones (Tasks 
 | Earliest-expected-finish robot rule | Done | `simulator/engine.py` | `simulator/test_policies.py` |
 | Event log | Done | `simulator/engine.py` | `simulator/test_policies.py` |
 | Decision log | Done | `simulator/engine.py` | `simulator/test_policies.py` |
-| B2 order-oriented policy + scenario config + clone | Planned (Task 2) | — | — |
+| B2 order-oriented policy | Done | `simulator/policies/order_oriented.py`, `simulator/policies/registry.py`, `simulator/policies/__init__.py` | `simulator/test_scenarios.py` |
+| Scenario control (`auto_orders`, `initial_orders`, `max_open_orders`) + separate RNG streams | Done | `simulator/engine.py`, `simulator/server.py` | `simulator/test_scenarios.py`, `simulator/test_policies.py` |
+| Simulator cloning (`WarehouseSimulator.clone`) | Done | `simulator/engine.py` | `simulator/test_scenarios.py` |
+| Hand-verified physical scenario tests (cases 1–5 + clone, CRN, B2) | Done | `simulator/test_scenarios.py` | `simulator/test_scenarios.py` |
 | Schedule builder + timed belt reservations + J(X, t) | Planned (Task 3) | — | — |
 | GWO core + B3 (release-only GWO) + P1 (integrated GWO) | Planned (Task 4) | — | — |
 | Headless comparison runner + stats + UI policy selector + docs | Planned (Task 5) | — | — |

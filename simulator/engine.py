@@ -14,7 +14,8 @@ Uses a fine `tick_s = 0.2s` physics step for silky-smooth real-time motion.
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+import copy
+from dataclasses import dataclass, field, replace
 from itertools import islice
 import math
 import random
@@ -49,6 +50,9 @@ class SimConfig:
     robot_rule: str = "earliest_finish"
     event_log_limit: int = 20000
     decision_log_limit: int = 5000
+    auto_orders: bool = True
+    initial_orders: bool = True
+    max_open_orders: int = 18
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -69,6 +73,9 @@ class SimConfig:
             "robot_rule": self.robot_rule,
             "event_log_limit": self.event_log_limit,
             "decision_log_limit": self.decision_log_limit,
+            "auto_orders": self.auto_orders,
+            "initial_orders": self.initial_orders,
+            "max_open_orders": self.max_open_orders,
         }
 
 
@@ -157,14 +164,19 @@ class WarehouseSimulator:
         if self.cfg.robot_rule not in ALLOWED_ROBOT_RULES:
             allowed = ", ".join(ALLOWED_ROBOT_RULES)
             raise ValueError(f"Unknown robot_rule '{self.cfg.robot_rule}'. Allowed: {allowed}")
+        if self.cfg.max_open_orders < 1 or self.cfg.max_open_orders > 500:
+            raise ValueError(f"max_open_orders must be between 1 and 500, got {self.cfg.max_open_orders}")
         self.policy: DecisionPolicy = make_policy(self.cfg.policy)
-        self.rng = random.Random(self.cfg.seed)
+        self.order_rng: random.Random = random.Random(self.cfg.seed)
+        self.rng: random.Random = self.order_rng
+        self.planner_rng: random.Random = random.Random(self.cfg.seed * 7919 + 1)
 
         self.tick: int = 0
         self.time_s: float = 0.0
         self.next_order_seq: int = 1
         self.next_arrival_s: float = 0.4
 
+        self.record_logs: bool = True
         self.event_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.event_log_limit)
         self.decision_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.decision_log_limit)
 
@@ -186,10 +198,11 @@ class WarehouseSimulator:
         self.occupied_chargers: dict[str, str] = {}  # charger_id -> robot_id
 
         self._init_resources()
-        # Seed initial orders so warehouse comes alive immediately
-        self._spawn_order(zones=["Z1", "Z2", "Z4"])
-        self._spawn_order(zones=["Z1", "Z3"])
-        self._spawn_order(zones=["Z2", "Z3", "Z4"])
+        # Seed initial orders so warehouse comes alive immediately (when enabled)
+        if self.cfg.initial_orders:
+            self._spawn_order(zones=["Z1", "Z2", "Z4"])
+            self._spawn_order(zones=["Z1", "Z3"])
+            self._spawn_order(zones=["Z2", "Z3", "Z4"])
 
     def _init_resources(self) -> None:
         for zid in ("Z1", "Z2", "Z3", "Z4"):
@@ -253,6 +266,8 @@ class WarehouseSimulator:
         from_state: str | None = None,
         to_state: str | None = None,
     ) -> None:
+        if not self.record_logs:
+            return
         self.event_log.append(
             {
                 "time_s": round(self.time_s, 3),
@@ -269,6 +284,8 @@ class WarehouseSimulator:
 
     def log_decision(self, kind: str, details: dict[str, Any]) -> None:
         """Record a policy decision entry (assign, release, or plan)."""
+        if not self.record_logs:
+            return
         self.decision_log.append(
             {
                 "time_s": round(self.time_s, 3),
@@ -277,6 +294,140 @@ class WarehouseSimulator:
                 "details": details,
             }
         )
+
+    def clone(self, record_logs: bool = False) -> WarehouseSimulator:
+        """Return a fully independent copy sharing only the immutable topology."""
+        cloned = WarehouseSimulator.__new__(WarehouseSimulator)
+        cloned.topo = self.topo
+        cloned.cfg = replace(self.cfg)
+        cloned.policy = copy.deepcopy(self.policy)
+
+        cloned.order_rng = random.Random()
+        cloned.order_rng.setstate(self.order_rng.getstate())
+        cloned.rng = cloned.order_rng
+        cloned.planner_rng = random.Random()
+        cloned.planner_rng.setstate(self.planner_rng.getstate())
+
+        cloned.tick = self.tick
+        cloned.time_s = self.time_s
+        cloned.next_order_seq = self.next_order_seq
+        cloned.next_arrival_s = self.next_arrival_s
+
+        cloned.record_logs = record_logs
+        if record_logs:
+            cloned.event_log = deque((dict(e) for e in self.event_log), maxlen=self.cfg.event_log_limit)
+            cloned.decision_log = deque(
+                (
+                    {
+                        "time_s": d["time_s"],
+                        "policy": d["policy"],
+                        "kind": d["kind"],
+                        "details": copy.deepcopy(d["details"]),
+                    }
+                    for d in self.decision_log
+                ),
+                maxlen=self.cfg.decision_log_limit,
+            )
+        else:
+            cloned.event_log = deque(maxlen=self.cfg.event_log_limit)
+            cloned.decision_log = deque(maxlen=self.cfg.decision_log_limit)
+
+        cloned.belt_stopped_until_s = self.belt_stopped_until_s
+        cloned.orders = {
+            k: SimOrder(
+                id=o.id,
+                arrival_s=o.arrival_s,
+                due_s=o.due_s,
+                item_ids=list(o.item_ids),
+                status=o.status,
+                admitted=o.admitted,
+                packing_station_id=o.packing_station_id,
+                completed_s=o.completed_s,
+            )
+            for k, o in self.orders.items()
+        }
+        cloned.items = {
+            k: SimItem(
+                id=it.id,
+                order_id=it.order_id,
+                zone_id=it.zone_id,
+                rack_id=it.rack_id,
+                pick_pos=it.pick_pos,
+                location=it.location,
+            )
+            for k, it in self.items.items()
+        }
+        cloned.tasks = {
+            k: SimTask(
+                id=t.id,
+                order_id=t.order_id,
+                item_id=t.item_id,
+                zone_id=t.zone_id,
+                rack_id=t.rack_id,
+                pick_pos=t.pick_pos,
+                status=t.status,
+                robot_id=t.robot_id,
+            )
+            for k, t in self.tasks.items()
+        }
+        cloned.robots = {
+            k: SimRobot(
+                id=r.id,
+                zone_id=r.zone_id,
+                lane=r.lane,
+                x=r.x,
+                z=r.z,
+                heading=r.heading,
+                state=r.state,
+                task_id=r.task_id,
+                waypoints=list(r.waypoints),
+                phase_timer_s=r.phase_timer_s,
+                failed_until_s=r.failed_until_s,
+                jobs_since_charge=r.jobs_since_charge,
+                charger_id=r.charger_id,
+            )
+            for k, r in self.robots.items()
+        }
+        cloned.carriers = {
+            k: SimCarrier(
+                id=c.id,
+                item_id=c.item_id,
+                order_id=c.order_id,
+                zone_id=c.zone_id,
+                task_id=c.task_id,
+                state=c.state,
+                position_m=c.position_m,
+                buffer_slot_idx=c.buffer_slot_idx,
+                consolidation_slot_id=c.consolidation_slot_id,
+                world_pos=c.world_pos,
+                world_yaw=c.world_yaw,
+            )
+            for k, c in self.carriers.items()
+        }
+        cloned.packages = [
+            {
+                **p,
+                "item_ids": list(p["item_ids"]),
+                "world_position": list(p["world_position"]),
+            }
+            for p in self.packages
+        ]
+        cloned.packing = [
+            SimPackingStation(
+                id=p.id,
+                physical_id=p.physical_id,
+                world_pos=p.world_pos,
+                order_id=p.order_id,
+                remaining_s=p.remaining_s,
+                failed_until_s=p.failed_until_s,
+            )
+            for p in self.packing
+        ]
+        cloned.consolidation_reserved = {k: list(v) for k, v in self.consolidation_reserved.items()}
+        cloned.free_consolidation_slots = list(self.free_consolidation_slots)
+        cloned.slot_coords = dict(self.slot_coords)
+        cloned.occupied_chargers = dict(self.occupied_chargers)
+        return cloned
 
     @property
     def belt_stopped(self) -> bool:
@@ -287,13 +438,13 @@ class WarehouseSimulator:
         self.next_order_seq += 1
 
         if not zones:
-            k = self.rng.choices([1, 2, 3, 4], weights=[0.18, 0.36, 0.30, 0.16])[0]
-            zones = self.rng.sample(["Z1", "Z2", "Z3", "Z4"], k=k)
+            k = self.order_rng.choices([1, 2, 3, 4], weights=[0.18, 0.36, 0.30, 0.16])[0]
+            zones = self.order_rng.sample(["Z1", "Z2", "Z3", "Z4"], k=k)
 
         item_ids: list[str] = []
         for idx, zid in enumerate(zones):
             racks = self.topo.zone_racks.get(zid) or self.topo.zone_racks["Z1"]
-            spot = self.rng.choice(racks)
+            spot = self.order_rng.choice(racks)
             iid = f"{oid}:I{idx + 1}"
             tid = f"T:{iid}"
             self.items[iid] = SimItem(
@@ -760,7 +911,11 @@ class WarehouseSimulator:
             self.time_s = round(self.tick * dt, 3)
 
             # Continuous synthetic order arrivals
-            if self.time_s >= self.next_arrival_s and len([o for o in self.orders.values() if o.status != "COMPLETED"]) < 18:
+            if (
+                self.cfg.auto_orders
+                and self.time_s >= self.next_arrival_s
+                and len([o for o in self.orders.values() if o.status != "COMPLETED"]) < self.cfg.max_open_orders
+            ):
                 self._spawn_order()
                 self.next_arrival_s = self.time_s + self.cfg.arrival_interval_s
 

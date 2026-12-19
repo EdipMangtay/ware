@@ -36,6 +36,9 @@ class ConfigUpdate(BaseModel):
     arrival_interval_s: float = Field(default=14.0, ge=3.0, le=60.0)
     policy: str | None = Field(default=None)
     robot_rule: Literal["earliest_finish", "first_idle"] | None = Field(default=None)
+    auto_orders: bool | None = Field(default=None)
+    initial_orders: bool | None = Field(default=None)
+    max_open_orders: int | None = Field(default=None, ge=1, le=500)
 
     @field_validator("policy")
     @classmethod
@@ -204,6 +207,9 @@ async def update_config(body: ConfigUpdate):
         arrival_interval_s=body.arrival_interval_s,
         policy=body.policy if body.policy is not None else runtime.cfg.policy,
         robot_rule=body.robot_rule if body.robot_rule is not None else runtime.cfg.robot_rule,
+        auto_orders=body.auto_orders if body.auto_orders is not None else runtime.cfg.auto_orders,
+        initial_orders=body.initial_orders if body.initial_orders is not None else runtime.cfg.initial_orders,
+        max_open_orders=body.max_open_orders if body.max_open_orders is not None else runtime.cfg.max_open_orders,
         seed=runtime.cfg.seed,
         event_log_limit=runtime.cfg.event_log_limit,
         decision_log_limit=runtime.cfg.decision_log_limit,

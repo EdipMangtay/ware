@@ -5,9 +5,11 @@ from typing import Any
 
 from policies.base import DecisionPolicy
 from policies.fifo import FifoPolicy
+from policies.order_oriented import OrderOrientedPolicy
 
 POLICIES: dict[str, type[DecisionPolicy]] = {
     "B1": FifoPolicy,
+    "B2": OrderOrientedPolicy,
 }
 
 
