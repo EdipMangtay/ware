@@ -1227,3 +1227,435 @@ class WarehouseSimulator:
                 "rack_count": self.topo.rack_count,
             },
         }
+
+    def _enriched_planned_reservations(self) -> list[dict[str, Any]]:
+        """Return active planner timed belt reservations enriched with order ID and exit estimate."""
+        raw_res = getattr(self.policy, "current_reservations", None) or []
+        enriched: list[dict[str, Any]] = []
+        belt_len = self.topo.belt_length_m
+        belt_speed = max(0.01, self.cfg.belt_speed_mps)
+        for r in raw_res:
+            iid = str(r["item_id"])
+            item = self.items.get(iid)
+            if item is None:
+                continue
+            entry_pos = float(r["entry_position_m"])
+            entry_t = float(r["entry_time_s"])
+            exit_t = round(entry_t + max(0.0, belt_len - entry_pos) / belt_speed, 2)
+            realized = item.location in ("ON_BELT", "CONSOLIDATION", "PACKAGE")
+            enriched.append(
+                {
+                    "item_id": iid,
+                    "order_id": item.order_id,
+                    "zone_id": str(r["zone_id"]),
+                    "entry_position_m": round(entry_pos, 2),
+                    "entry_time_s": round(entry_t, 2),
+                    "exit_time_s": exit_t,
+                    "realized": realized,
+                    "item_location": item.location,
+                }
+            )
+        return enriched
+
+    def order_tracking_view(self, order_id: str | None = None) -> dict[str, Any]:
+        """Build complete order-tracking payload from real simulator state and event records."""
+        drop_end_t: dict[str, float] = {}
+        belt_enter_t: dict[str, float] = {}
+        belt_exit_t: dict[str, float] = {}
+        pack_start_t: dict[str, float] = {}
+        admitted_t: dict[str, float] = {}
+        events_by_order: dict[str, list[dict[str, Any]]] = {}
+
+        for ev in self.event_log:
+            oid = ev.get("order_id")
+            etype = ev.get("type")
+            iid = ev.get("item_id")
+            t = float(ev["time_s"])
+            if oid:
+                events_by_order.setdefault(oid, []).append(ev)
+            if etype == "DROP_END" and iid:
+                drop_end_t[iid] = t
+            elif etype == "BELT_ENTER" and iid:
+                belt_enter_t[iid] = t
+            elif etype == "BELT_EXIT" and iid:
+                belt_exit_t[iid] = t
+            elif etype == "PACK_START" and oid:
+                pack_start_t[oid] = t
+            elif etype == "ORDER_ADMITTED" and oid:
+                admitted_t[oid] = t
+
+        planned_by_item: dict[str, dict[str, Any]] = {
+            r["item_id"]: r for r in self._enriched_planned_reservations()
+        }
+        task_by_item: dict[str, SimTask] = {t.item_id: t for t in self.tasks.values()}
+
+        def item_waits(iid: str, oid: str) -> tuple[float | None, float | None]:
+            item = self.items[iid]
+            carrier = self.carriers.get(f"C:{iid}")
+            buf_wait: float | None = None
+            if iid in drop_end_t:
+                if iid in belt_enter_t:
+                    buf_wait = max(0.0, belt_enter_t[iid] - drop_end_t[iid])
+                elif carrier is not None and carrier.state == "READY":
+                    buf_wait = max(0.0, self.time_s - drop_end_t[iid])
+            cons_wait: float | None = None
+            if iid in belt_exit_t:
+                if oid in pack_start_t:
+                    cons_wait = max(0.0, pack_start_t[oid] - belt_exit_t[iid])
+                elif item.location == "CONSOLIDATION":
+                    cons_wait = max(0.0, self.time_s - belt_exit_t[iid])
+            return (
+                round(buf_wait, 2) if buf_wait is not None else None,
+                round(cons_wait, 2) if cons_wait is not None else None,
+            )
+
+        order_rows: list[dict[str, Any]] = []
+        all_buf_waits: list[float] = []
+        all_cons_waits: list[float] = []
+        late_count = 0
+        open_count = 0
+        completed_count = 0
+
+        for o in self.orders.values():
+            missing = sum(
+                1 for iid in o.item_ids if self.items[iid].location not in ("CONSOLIDATION", "PACKAGE")
+            )
+            ready_cons = len(o.item_ids) - missing
+            zones = sorted({self.items[iid].zone_id for iid in o.item_ids})
+            eff_end = o.completed_s if (o.status == "COMPLETED" and o.completed_s is not None) else self.time_s
+            age_s = round(max(0.0, eff_end - o.arrival_s), 2)
+            is_late = eff_end > o.due_s
+            if is_late:
+                late_count += 1
+            if o.status == "COMPLETED":
+                completed_count += 1
+            else:
+                open_count += 1
+
+            buf_list: list[float] = []
+            cons_list: list[float] = []
+            planned_cnt = 0
+            realized_cnt = 0
+            for iid in o.item_ids:
+                bw, cw = item_waits(iid, o.id)
+                if bw is not None:
+                    buf_list.append(bw)
+                    all_buf_waits.append(bw)
+                if cw is not None:
+                    cons_list.append(cw)
+                    all_cons_waits.append(cw)
+                if iid in planned_by_item and not planned_by_item[iid]["realized"]:
+                    planned_cnt += 1
+                if iid in belt_enter_t:
+                    realized_cnt += 1
+
+            order_rows.append(
+                {
+                    "id": o.id,
+                    "arrival_s": round(o.arrival_s, 2),
+                    "due_s": round(o.due_s, 2),
+                    "status": o.status,
+                    "admitted": o.admitted,
+                    "admitted_s": round(admitted_t[o.id], 2) if o.id in admitted_t else None,
+                    "packing_station_id": o.packing_station_id,
+                    "completed_s": round(o.completed_s, 2) if o.completed_s is not None else None,
+                    "item_count": len(o.item_ids),
+                    "missing_count": missing,
+                    "ready_count": ready_cons,
+                    "zones": zones,
+                    "age_s": age_s,
+                    "is_late": is_late,
+                    "mean_buffer_wait_s": round(sum(buf_list) / len(buf_list), 2) if buf_list else None,
+                    "mean_consolidation_wait_s": round(sum(cons_list) / len(cons_list), 2) if cons_list else None,
+                    "planned_reservation_count": planned_cnt,
+                    "realized_belt_count": realized_cnt,
+                }
+            )
+
+        # Open orders first (oldest arrival first), then completed orders (most recent first)
+        order_rows.sort(
+            key=lambda row: (
+                1 if row["status"] == "COMPLETED" else 0,
+                -row["arrival_s"] if row["status"] == "COMPLETED" else row["arrival_s"],
+            )
+        )
+
+        chosen_id: str | None = None
+        if order_id and order_id in self.orders:
+            chosen_id = order_id
+        elif order_rows:
+            chosen_id = order_rows[0]["id"]
+
+        selected_detail: dict[str, Any] | None = None
+        if chosen_id is not None:
+            o = self.orders[chosen_id]
+            row_summary = next(r for r in order_rows if r["id"] == chosen_id)
+            belt_len = self.topo.belt_length_m
+            belt_speed = max(0.01, self.cfg.belt_speed_mps)
+
+            items_detail: list[dict[str, Any]] = []
+            reservations_detail: list[dict[str, Any]] = []
+
+            for iid in o.item_ids:
+                it = self.items[iid]
+                task = task_by_item.get(iid)
+                carrier = self.carriers.get(f"C:{iid}")
+                bw, cw = item_waits(iid, o.id)
+                planned_res = planned_by_item.get(iid)
+                is_missing = it.location not in ("CONSOLIDATION", "PACKAGE")
+
+                items_detail.append(
+                    {
+                        "id": iid,
+                        "zone_id": it.zone_id,
+                        "rack_id": it.rack_id,
+                        "location": it.location,
+                        "is_missing": is_missing,
+                        "task_id": task.id if task else None,
+                        "task_status": task.status if task else None,
+                        "robot_id": task.robot_id if task else None,
+                        "carrier_id": carrier.id if carrier else None,
+                        "carrier_state": carrier.state if carrier else None,
+                        "carrier_position_m": round(carrier.position_m, 2) if carrier else None,
+                        "consolidation_slot_id": carrier.consolidation_slot_id if carrier else None,
+                        "drop_end_s": round(drop_end_t[iid], 2) if iid in drop_end_t else None,
+                        "belt_enter_s": round(belt_enter_t[iid], 2) if iid in belt_enter_t else None,
+                        "belt_exit_s": round(belt_exit_t[iid], 2) if iid in belt_exit_t else None,
+                        "buffer_wait_s": bw,
+                        "consolidation_wait_s": cw,
+                        "planned_reservation": (
+                            {
+                                "entry_time_s": planned_res["entry_time_s"],
+                                "exit_time_s": planned_res["exit_time_s"],
+                                "entry_position_m": planned_res["entry_position_m"],
+                            }
+                            if planned_res and not planned_res["realized"]
+                            else None
+                        ),
+                    }
+                )
+
+                if iid in belt_enter_t:
+                    entry_pos = self.topo.zone_entry_m[it.zone_id]
+                    est_exit = round(belt_enter_t[iid] + max(0.0, belt_len - entry_pos) / belt_speed, 2)
+                    reservations_detail.append(
+                        {
+                            "source": "realized",
+                            "item_id": iid,
+                            "carrier_id": carrier.id if carrier else f"C:{iid}",
+                            "zone_id": it.zone_id,
+                            "entry_position_m": round(entry_pos, 2),
+                            "entry_time_s": round(belt_enter_t[iid], 2),
+                            "exit_time_s": round(belt_exit_t[iid], 2) if iid in belt_exit_t else est_exit,
+                            "exit_realized": iid in belt_exit_t,
+                            "status": carrier.state if carrier else "CONSUMED",
+                        }
+                    )
+                elif planned_res is not None:
+                    reservations_detail.append(
+                        {
+                            "source": "planned",
+                            "item_id": iid,
+                            "carrier_id": carrier.id if carrier else f"C:{iid}",
+                            "zone_id": planned_res["zone_id"],
+                            "entry_position_m": planned_res["entry_position_m"],
+                            "entry_time_s": planned_res["entry_time_s"],
+                            "exit_time_s": planned_res["exit_time_s"],
+                            "exit_realized": False,
+                            "status": "PLANNED",
+                        }
+                    )
+
+            reservations_detail.sort(key=lambda r: (r["entry_time_s"], r["item_id"]))
+
+            selected_detail = {
+                **row_summary,
+                "pack_start_s": round(pack_start_t[o.id], 2) if o.id in pack_start_t else None,
+                "reserved_consolidation_slots": list(self.consolidation_reserved.get(o.id, [])),
+                "items": items_detail,
+                "reservations": reservations_detail,
+                "events": list(events_by_order.get(o.id, [])),
+            }
+
+        return {
+            "time_s": round(self.time_s, 2),
+            "policy": self.cfg.policy,
+            "summary": {
+                "total_orders": len(order_rows),
+                "open_orders": open_count,
+                "completed_orders": completed_count,
+                "late_orders": late_count,
+                "mean_buffer_wait_s": round(sum(all_buf_waits) / len(all_buf_waits), 2) if all_buf_waits else None,
+                "mean_consolidation_wait_s": round(sum(all_cons_waits) / len(all_cons_waits), 2) if all_cons_waits else None,
+            },
+            "orders": order_rows,
+            "selected_order": selected_detail,
+        }
+
+    def decision_review_view(self, limit: int = 120) -> dict[str, Any]:
+        """Build decision-review payload strictly from actual decision, plan, and constraint records."""
+        lim = max(10, min(500, int(limit)))
+        headway_m = round(self.cfg.carrier_length_m + self.cfg.safe_gap_m, 2)
+        belt_positions = sorted(c.position_m for c in self.carriers.values() if c.state == "ON_BELT")
+        min_obs_headway: float | None = None
+        if len(belt_positions) >= 2:
+            min_obs_headway = round(
+                min(b - a for a, b in zip(belt_positions, belt_positions[1:])),
+                2,
+            )
+
+        guard_s = self.policy.effective_starvation_guard_s(self)
+        promoted_orders = 0
+        complete_waiting_pack = 0
+        for o in self.orders.values():
+            if o.status == "COMPLETED":
+                continue
+            if guard_s is not None and (self.time_s - o.arrival_s) >= guard_s - 1e-9:
+                promoted_orders += 1
+            if o.status != "PACKING" and all(
+                self.items[iid].location == "CONSOLIDATION" for iid in o.item_ids
+            ):
+                complete_waiting_pack += 1
+
+        zone_constraints: list[dict[str, Any]] = []
+        for zid in ("Z1", "Z2", "Z3", "Z4"):
+            z_robots = [r for r in self.robots.values() if r.zone_id == zid]
+            claims = self._zone_local_claims(zid)
+            zone_constraints.append(
+                {
+                    "id": zid,
+                    "local_claims": claims,
+                    "buffer_slots": self.cfg.buffer_slots_per_zone,
+                    "saturated": claims >= self.cfg.buffer_slots_per_zone,
+                    "queued_tasks": sum(
+                        1 for t in self.tasks.values() if t.zone_id == zid and t.status == "QUEUED"
+                    ),
+                    "ready_carriers": sum(
+                        1 for c in self.carriers.values() if c.zone_id == zid and c.state == "READY"
+                    ),
+                    "active_robots": sum(1 for r in z_robots if r.state not in ("IDLE", "FAILED")),
+                    "failed_robots": sum(1 for r in z_robots if r.state == "FAILED"),
+                    "total_robots": len(z_robots),
+                }
+            )
+
+        active_disruptions: list[dict[str, Any]] = []
+        if self.belt_stopped and self.belt_stopped_until_s is not None:
+            active_disruptions.append(
+                {
+                    "kind": "BELT_STOP",
+                    "target": "BELT",
+                    "remaining_s": round(max(0.0, self.belt_stopped_until_s - self.time_s), 1),
+                    "restore_at_s": round(self.belt_stopped_until_s, 1),
+                }
+            )
+        for r in self.robots.values():
+            if r.state == "FAILED":
+                rem = max(0.0, r.failed_until_s - self.time_s) if r.failed_until_s is not None else 0.0
+                active_disruptions.append(
+                    {
+                        "kind": "ROBOT_FAILURE",
+                        "target": r.id,
+                        "remaining_s": round(rem, 1),
+                        "restore_at_s": round(r.failed_until_s, 1) if r.failed_until_s is not None else None,
+                    }
+                )
+        for st in self.packing:
+            if st.failed_until_s is not None and self.time_s < st.failed_until_s:
+                active_disruptions.append(
+                    {
+                        "kind": "PACKING_FAILURE",
+                        "target": st.id,
+                        "remaining_s": round(max(0.0, st.failed_until_s - self.time_s), 1),
+                        "restore_at_s": round(st.failed_until_s, 1),
+                    }
+                )
+
+        plan_history: list[dict[str, Any]] = []
+        total_task_changes = 0
+        total_release_changes = 0
+        for d in self.decision_log:
+            kind = d.get("kind")
+            if kind not in ("plan", "repair"):
+                continue
+            det = d.get("details", {})
+            ct = int(det.get("changed_task_positions", 0))
+            cr = int(det.get("changed_release_positions", 0))
+            total_task_changes += ct
+            total_release_changes += cr
+            plan_history.append(
+                {
+                    "time_s": d["time_s"],
+                    "policy": d["policy"],
+                    "kind": kind,
+                    "plan_version": det.get("plan_version"),
+                    "trigger": det.get("trigger"),
+                    "J_best": det.get("J_best"),
+                    "J_incumbent": det.get("J_incumbent"),
+                    "J_B1": det.get("J_B1"),
+                    "J_B2": det.get("J_B2"),
+                    "accepted": det.get("accepted"),
+                    "evaluations": det.get("evaluations"),
+                    "iterations": det.get("iterations"),
+                    "wall_ms": det.get("wall_ms"),
+                    "changed_task_positions": ct,
+                    "changed_release_positions": cr,
+                    "moved_tasks": det.get("moved_tasks"),
+                    "moved_releases": det.get("moved_releases"),
+                }
+            )
+
+        if len(plan_history) > lim:
+            plan_history = plan_history[-lim:]
+
+        reserved_total = sum(len(v) for v in self.consolidation_reserved.values())
+        admitted_open = sum(1 for o in self.orders.values() if o.status != "COMPLETED" and o.admitted)
+        packing_busy = sum(1 for p in self.packing if p.order_id is not None)
+        packing_failed = sum(
+            1 for p in self.packing if p.failed_until_s is not None and self.time_s < p.failed_until_s
+        )
+
+        return {
+            "time_s": round(self.time_s, 2),
+            "policy": self.cfg.policy,
+            "robot_rule": self.cfg.robot_rule,
+            "plan_version": int(getattr(self.policy, "plan_version", 0)),
+            "planner": getattr(self.policy, "last_plan_summary", None),
+            "totals": {
+                "plan_decisions": sum(1 for p in plan_history if p["kind"] == "plan"),
+                "repair_decisions": sum(1 for p in plan_history if p["kind"] == "repair"),
+                "changed_task_positions": total_task_changes,
+                "changed_release_positions": total_release_changes,
+                "total_decisions_logged": len(self.decision_log),
+                "total_events_logged": len(self.event_log),
+            },
+            "active_constraints": {
+                "headway_m": headway_m,
+                "min_observed_headway_m": min_obs_headway,
+                "on_belt_count": len(belt_positions),
+                "belt_stopped": self.belt_stopped,
+                "belt_restore_at_s": (
+                    round(self.belt_stopped_until_s, 1)
+                    if self.belt_stopped and self.belt_stopped_until_s
+                    else None
+                ),
+                "belt_speed_mps": self.cfg.belt_speed_mps,
+                "belt_length_m": self.topo.belt_length_m,
+                "consolidation_reserved": reserved_total,
+                "consolidation_capacity": self.cfg.consolidation_slots,
+                "admitted_open_orders": admitted_open,
+                "whole_order_admission": True,
+                "packing_busy": packing_busy,
+                "packing_failed": packing_failed,
+                "packing_total": len(self.packing),
+                "complete_waiting_pack": complete_waiting_pack,
+                "starvation_guard_s": guard_s,
+                "starvation_promoted_orders": promoted_orders,
+                "zones": zone_constraints,
+                "active_disruptions": active_disruptions,
+            },
+            "plan_history": plan_history,
+            "planned_reservations": self._enriched_planned_reservations(),
+            "recent_decisions": self._tail(self.decision_log, lim),
+            "recent_events": self._tail(self.event_log, lim),
+        }

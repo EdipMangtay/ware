@@ -66,6 +66,8 @@ class PlannedGwoPolicy(DecisionPolicy):
         self.last_order_count: int = 0
         self.last_disruption_sig: tuple[bool, tuple[str, ...], tuple[str, ...]] | None = None
         self.last_plan_summary: dict[str, Any] | None = None
+        self.plan_version: int = 0
+        self.current_reservations: list[dict[str, Any]] = []
 
     @staticmethod
     def _disruption_signature(
@@ -158,6 +160,8 @@ class PlannedGwoPolicy(DecisionPolicy):
             )
             self.current_release = list(res.best_release)
             self._release_rank = {iid: idx for idx, iid in enumerate(self.current_release)}
+            self.current_reservations = [dict(r) for r in res.best_plan.reservations]
+            self.plan_version += 1
             self.has_plan = True
 
         self.last_plan_time_s = sim.time_s
@@ -181,6 +185,7 @@ class PlannedGwoPolicy(DecisionPolicy):
             "changed_task_positions": changed_task_positions,
             "changed_release_positions": changed_release_positions,
             "trigger": trigger,
+            "plan_version": self.plan_version,
             "time_s": round(sim.time_s, 3),
         }
         self.last_plan_summary = summary
@@ -410,6 +415,7 @@ class P1RepairGwoPolicy(PlannedGwoPolicy):
         self._prep_rank = {tid: idx for idx, tid in enumerate(self.current_prep)}
         self.current_release = repaired_rel
         self._release_rank = {iid: idx for idx, iid in enumerate(self.current_release)}
+        self.plan_version += 1
         self.has_plan = True
 
         details: dict[str, Any] = {
@@ -418,6 +424,7 @@ class P1RepairGwoPolicy(PlannedGwoPolicy):
             "changed_task_positions": changed_task_positions,
             "changed_release_positions": changed_release_positions,
             "trigger": trigger,
+            "plan_version": self.plan_version,
             "time_s": round(now_s, 3),
         }
         sim.log_decision("repair", details)

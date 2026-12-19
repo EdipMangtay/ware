@@ -3,6 +3,8 @@ import { useStudioStore } from './state/studioStore';
 import { TitleBar } from './components/TitleBar';
 import { ControlDock } from './components/ControlDock';
 import { InspectorDrawer } from './components/InspectorDrawer';
+import { OrderTrackingView } from './components/OrderTrackingView';
+import { DecisionReviewView } from './components/DecisionReviewView';
 import { RenderQualityModal } from './components/RenderQualityModal';
 import { WarehouseCanvas } from './scene/WarehouseCanvas';
 import { MiniMapHUD } from './scene/MiniMapHUD';
@@ -11,6 +13,7 @@ export default function App() {
   const loading = useStudioStore((s) => s.loading);
   const error = useStudioStore((s) => s.error);
   const frame = useStudioStore((s) => s.frame);
+  const activeTab = useStudioStore((s) => s.activeTab);
   const bootstrap = useStudioStore((s) => s.bootstrap);
   const refreshHardware = useStudioStore((s) => s.refreshHardware);
 
@@ -74,12 +77,24 @@ export default function App() {
           </div>
         )}
 
-        <div className="wt-tab-pane visible">
+        <div className={`wt-tab-pane ${activeTab === '3d' ? 'visible' : 'hidden'}`}>
           <WarehouseCanvas canvasRef={canvasRef} />
           <MiniMapHUD />
           <InspectorDrawer />
           <ControlDock onCaptureScreenshot={handleCaptureScreenshot} />
         </div>
+
+        {activeTab === 'orders' && (
+          <div className="wt-tab-pane visible">
+            <OrderTrackingView />
+          </div>
+        )}
+
+        {activeTab === 'decisions' && (
+          <div className="wt-tab-pane visible">
+            <DecisionReviewView />
+          </div>
+        )}
       </main>
 
       <RenderQualityModal />

@@ -31,6 +31,8 @@ export function InspectorDrawer() {
   const setSelection = useStudioStore((s) => s.setSelection);
   const flyTo = useStudioStore((s) => s.flyTo);
   const setCameraMode = useStudioStore((s) => s.setCameraMode);
+  const setActiveTab = useStudioStore((s) => s.setActiveTab);
+  const openOrderTracking = useStudioStore((s) => s.openOrderTracking);
 
   if (!inspectorOpen || !frame) return null;
 
@@ -125,8 +127,13 @@ export function InspectorDrawer() {
         {/* 3. Physical Constraints & Zone Buffers */}
         <section className="wt-card">
           <div className="wt-card-hdr">
-            <ShieldCheck size={13} className="wt-ico-green" />
-            <span>Fiziksel Durum &amp; Bölge Tamponları</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={13} className="wt-ico-green" />
+              <span>Fiziksel Durum &amp; Bölge Tamponları</span>
+            </span>
+            <button className="wt-link-btn" onClick={() => setActiveTab('decisions')}>
+              Karar İncele →
+            </button>
           </div>
           <div className="wt-inv-list">
             <div className="wt-inv-row">
@@ -238,6 +245,13 @@ export function InspectorDrawer() {
                 <div><span>Geliş / Hedef</span><strong>{selectedOrder.arrival_s}s / {selectedOrder.due_s}s</strong></div>
                 <div><span>Ürün / Kalan</span><strong>{selectedOrder.item_ids.length} / {selectedOrder.missing_count}</strong></div>
                 <div><span>Paketleme İst.</span><strong>{selectedOrder.packing_station_id ?? '—'}</strong></div>
+                <button
+                  className="wt-btn wt-btn-sm active"
+                  style={{ marginTop: 4, width: '100%' }}
+                  onClick={() => openOrderTracking(selectedOrder.id)}
+                >
+                  Sipariş İzleme Ekranında Aç →
+                </button>
               </div>
             )}
             {selectedCarrier && (
@@ -260,7 +274,10 @@ export function InspectorDrawer() {
         {/* 5. Active Orders Quick Highlight */}
         <section className="wt-card">
           <div className="wt-card-hdr">
-            <span>Aktif Siparişler (3B Vurgu için Tıklayın)</span>
+            <span>Aktif Siparişler (3B Vurgu)</span>
+            <button className="wt-link-btn" onClick={() => openOrderTracking()}>
+              Tümü &amp; Detay →
+            </button>
           </div>
           <div className="wt-mini-orders">
             {st.orders

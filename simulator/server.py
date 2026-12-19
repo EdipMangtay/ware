@@ -266,6 +266,18 @@ async def get_state():
         return runtime.frame()
 
 
+@app.get("/api/orders")
+async def get_orders(order_id: str | None = None):
+    async with runtime.lock:
+        return runtime.sim.order_tracking_view(order_id=order_id)
+
+
+@app.get("/api/decisions")
+async def get_decisions(limit: int = 120):
+    async with runtime.lock:
+        return runtime.sim.decision_review_view(limit=limit)
+
+
 @app.post("/api/commands")
 async def post_command(body: SimCommand):
     try:

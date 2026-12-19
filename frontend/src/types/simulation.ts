@@ -1,5 +1,7 @@
 export type RenderMode = 'desktop_ultra_pbr' | 'desktop_balanced' | 'desktop_performance';
 
+export type StudioTab = '3d' | 'orders' | 'decisions';
+
 export type CameraMode =
   | 'orbit'
   | 'top'
@@ -41,6 +43,7 @@ export interface PlannerSummary {
   changed_task_positions: number;
   changed_release_positions: number;
   trigger?: string;
+  plan_version?: number;
   time_s?: number;
 }
 
@@ -213,6 +216,199 @@ export interface CameraBookmark {
   name: string;
   position: [number, number, number];
   target: [number, number, number];
+}
+
+export interface SimEventRecord {
+  time_s: number;
+  type: string;
+  order_id: string | null;
+  item_id: string | null;
+  task_id: string | null;
+  carrier_id: string | null;
+  resource_id: string | null;
+  from_state: string | null;
+  to_state: string | null;
+}
+
+export interface DecisionLogEntry {
+  time_s: number;
+  policy: string;
+  kind: string;
+  details: Record<string, unknown>;
+}
+
+export interface OrderSummaryRow {
+  id: string;
+  arrival_s: number;
+  due_s: number;
+  status: string;
+  admitted: boolean;
+  admitted_s: number | null;
+  packing_station_id: string | null;
+  completed_s: number | null;
+  item_count: number;
+  missing_count: number;
+  ready_count: number;
+  zones: string[];
+  age_s: number;
+  is_late: boolean;
+  mean_buffer_wait_s: number | null;
+  mean_consolidation_wait_s: number | null;
+  planned_reservation_count: number;
+  realized_belt_count: number;
+}
+
+export interface OrderItemDetail {
+  id: string;
+  zone_id: string;
+  rack_id: string;
+  location: string;
+  is_missing: boolean;
+  task_id: string | null;
+  task_status: string | null;
+  robot_id: string | null;
+  carrier_id: string | null;
+  carrier_state: string | null;
+  carrier_position_m: number | null;
+  consolidation_slot_id: string | null;
+  drop_end_s: number | null;
+  belt_enter_s: number | null;
+  belt_exit_s: number | null;
+  buffer_wait_s: number | null;
+  consolidation_wait_s: number | null;
+  planned_reservation: {
+    entry_time_s: number;
+    exit_time_s: number;
+    entry_position_m: number;
+  } | null;
+}
+
+export interface OrderReservationRecord {
+  source: 'planned' | 'realized';
+  item_id: string;
+  carrier_id: string;
+  zone_id: string;
+  entry_position_m: number;
+  entry_time_s: number;
+  exit_time_s: number;
+  exit_realized: boolean;
+  status: string;
+}
+
+export interface OrderDetail extends OrderSummaryRow {
+  pack_start_s: number | null;
+  reserved_consolidation_slots: string[];
+  items: OrderItemDetail[];
+  reservations: OrderReservationRecord[];
+  events: SimEventRecord[];
+}
+
+export interface OrderTrackingResponse {
+  time_s: number;
+  policy: string;
+  summary: {
+    total_orders: number;
+    open_orders: number;
+    completed_orders: number;
+    late_orders: number;
+    mean_buffer_wait_s: number | null;
+    mean_consolidation_wait_s: number | null;
+  };
+  orders: OrderSummaryRow[];
+  selected_order: OrderDetail | null;
+}
+
+export interface ZoneConstraintRow {
+  id: string;
+  local_claims: number;
+  buffer_slots: number;
+  saturated: boolean;
+  queued_tasks: number;
+  ready_carriers: number;
+  active_robots: number;
+  failed_robots: number;
+  total_robots: number;
+}
+
+export interface ActiveDisruptionRow {
+  kind: string;
+  target: string;
+  remaining_s: number;
+  restore_at_s: number | null;
+}
+
+export interface ActiveConstraints {
+  headway_m: number;
+  min_observed_headway_m: number | null;
+  on_belt_count: number;
+  belt_stopped: boolean;
+  belt_restore_at_s: number | null;
+  belt_speed_mps: number;
+  belt_length_m: number;
+  consolidation_reserved: number;
+  consolidation_capacity: number;
+  admitted_open_orders: number;
+  whole_order_admission: boolean;
+  packing_busy: number;
+  packing_failed: number;
+  packing_total: number;
+  complete_waiting_pack: number;
+  starvation_guard_s: number | null;
+  starvation_promoted_orders: number;
+  zones: ZoneConstraintRow[];
+  active_disruptions: ActiveDisruptionRow[];
+}
+
+export interface PlanHistoryEntry {
+  time_s: number;
+  policy: string;
+  kind: 'plan' | 'repair';
+  plan_version: number | null;
+  trigger: string | null;
+  J_best: number | null;
+  J_incumbent: number | null;
+  J_B1: number | null;
+  J_B2: number | null;
+  accepted: boolean | null;
+  evaluations: number | null;
+  iterations: number | null;
+  wall_ms: number | null;
+  changed_task_positions: number;
+  changed_release_positions: number;
+  moved_tasks: number | null;
+  moved_releases: number | null;
+}
+
+export interface PlannedReservationRow {
+  item_id: string;
+  order_id: string;
+  zone_id: string;
+  entry_position_m: number;
+  entry_time_s: number;
+  exit_time_s: number;
+  realized: boolean;
+  item_location: string;
+}
+
+export interface DecisionReviewResponse {
+  time_s: number;
+  policy: string;
+  robot_rule: string;
+  plan_version: number;
+  planner: PlannerSummary | null;
+  totals: {
+    plan_decisions: number;
+    repair_decisions: number;
+    changed_task_positions: number;
+    changed_release_positions: number;
+    total_decisions_logged: number;
+    total_events_logged: number;
+  };
+  active_constraints: ActiveConstraints;
+  plan_history: PlanHistoryEntry[];
+  planned_reservations: PlannedReservationRow[];
+  recent_decisions: DecisionLogEntry[];
+  recent_events: SimEventRecord[];
 }
 
 export interface DesktopBridgeApi {

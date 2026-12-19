@@ -1,9 +1,12 @@
 import {
   Activity,
+  Box,
   Cpu,
+  GitBranch,
   Maximize2,
   Minimize2,
   Monitor,
+  Package,
   Sliders,
   X,
 } from 'lucide-react';
@@ -14,6 +17,8 @@ export function TitleBar() {
   const connected = useStudioStore((s) => s.connected);
   const hardware = useStudioStore((s) => s.hardware);
   const rendererStats = useStudioStore((s) => s.rendererStats);
+  const activeTab = useStudioStore((s) => s.activeTab);
+  const setActiveTab = useStudioStore((s) => s.setActiveTab);
   const setShowDiagnosticsModal = useStudioStore((s) => s.setShowDiagnosticsModal);
 
   const gpu = hardware?.gpu?.primary;
@@ -28,9 +33,36 @@ export function TitleBar() {
           <span className="wt-brand-name">WARETWIN</span>
           <span className="wt-brand-badge">3B DEPO SİMÜLATÖRÜ</span>
         </div>
+
+        <nav className="wt-nav-tabs" aria-label="Studio Görünümleri">
+          <button
+            className={`wt-nav-tab ${activeTab === '3d' ? 'active' : ''}`}
+            onClick={() => setActiveTab('3d')}
+          >
+            <Box size={13} />
+            <span>3B Sahne</span>
+          </button>
+          <button
+            className={`wt-nav-tab ${activeTab === 'orders' ? 'active' : ''}`}
+            onClick={() => setActiveTab('orders')}
+          >
+            <Package size={13} />
+            <span>Sipariş İzleme</span>
+            {frame && <span className="wt-nav-badge">{frame.state.metrics.open_orders}</span>}
+          </button>
+          <button
+            className={`wt-nav-tab ${activeTab === 'decisions' ? 'active' : ''}`}
+            onClick={() => setActiveTab('decisions')}
+          >
+            <GitBranch size={13} />
+            <span>Karar İnceleme</span>
+            {frame?.state.policy && <span className="wt-nav-badge accent">{frame.state.policy}</span>}
+          </button>
+        </nav>
+
         {frame && (
-          <div className="wt-pill">
-            <span>180×120m · {frame.state.metrics.rack_count} Raf · 4 Bölge · {frame.state.robots.length} Robot</span>
+          <div className="wt-pill wt-pill-compact">
+            <span>{frame.state.metrics.rack_count} Raf · 4 Bölge · {frame.state.robots.length} Robot</span>
           </div>
         )}
       </div>

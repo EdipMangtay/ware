@@ -9,6 +9,7 @@ import type {
   RendererStats,
   SelectionTarget,
   SessionFrame,
+  StudioTab,
 } from '../types/simulation';
 
 const BOOKMARKS_KEY = 'waretwin_standalone_sim_bookmarks_v1';
@@ -37,6 +38,9 @@ interface StudioState {
   error: string | null;
   hardware: HardwareTelemetry | null;
   availablePolicies: string[];
+
+  activeTab: StudioTab;
+  trackedOrderId: string | null;
 
   renderMode: RenderMode;
   rendererStats: RendererStats;
@@ -68,6 +72,10 @@ interface StudioState {
   setPresentationMode: (v: boolean) => void;
   setShowMiniMap: (v: boolean) => void;
   setShowDiagnosticsModal: (v: boolean) => void;
+  setActiveTab: (tab: StudioTab) => void;
+  setTrackedOrderId: (id: string | null) => void;
+  openOrderTracking: (orderId?: string) => void;
+  focusOrderIn3D: (orderId: string) => void;
 
   bootstrap: () => Promise<void>;
   refreshHardware: () => Promise<void>;
@@ -133,6 +141,9 @@ export const useStudioStore = create<StudioState>((set, get) => {
     error: null,
     hardware: null,
     availablePolicies: ['B1', 'B2', 'B3', 'P1'],
+
+    activeTab: '3d',
+    trackedOrderId: null,
 
     renderMode: 'desktop_ultra_pbr',
     rendererStats: {
@@ -202,6 +213,19 @@ export const useStudioStore = create<StudioState>((set, get) => {
     setPresentationMode: (presentationMode) => set({ presentationMode, inspectorOpen: !presentationMode }),
     setShowMiniMap: (showMiniMap) => set({ showMiniMap }),
     setShowDiagnosticsModal: (showDiagnosticsModal) => set({ showDiagnosticsModal }),
+    setActiveTab: (activeTab) => set({ activeTab }),
+    setTrackedOrderId: (trackedOrderId) => set({ trackedOrderId }),
+    openOrderTracking: (orderId) =>
+      set((s) => ({
+        activeTab: 'orders',
+        trackedOrderId: orderId ?? (s.selection?.kind === 'order' ? s.selection.id : s.trackedOrderId),
+      })),
+    focusOrderIn3D: (orderId) =>
+      set({
+        activeTab: '3d',
+        selection: { kind: 'order', id: orderId },
+        inspectorOpen: true,
+      }),
 
     refreshHardware: async () => {
       try {
