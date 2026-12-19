@@ -36,6 +36,7 @@ interface StudioState {
   loading: boolean;
   error: string | null;
   hardware: HardwareTelemetry | null;
+  availablePolicies: string[];
 
   renderMode: RenderMode;
   rendererStats: RendererStats;
@@ -83,6 +84,7 @@ interface StudioState {
     belt_speed_mps: number;
     arrival_interval_s: number;
   }) => Promise<void>;
+  setPolicy: (policy: string) => Promise<void>;
   injectDisruption: (kind: 'ROBOT_FAILURE' | 'BELT_STOP' | 'PACKING_FAILURE', target: string | null, durationS: number) => Promise<void>;
   addManualOrder: (zones: string[]) => Promise<void>;
 }
@@ -129,6 +131,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
     loading: true,
     error: null,
     hardware: null,
+    availablePolicies: ['B1', 'B2', 'B3', 'P1'],
 
     renderMode: 'desktop_ultra_pbr',
     rendererStats: {
@@ -211,11 +214,17 @@ export const useStudioStore = create<StudioState>((set, get) => {
     bootstrap: async () => {
       set({ loading: true, error: null });
       try {
-        const [frame, hw] = await Promise.all([
+        const [frame, hw, pols] = await Promise.all([
           desktopApi.getState(),
           desktopApi.hardware().catch(() => null),
+          desktopApi.getPolicies().catch(() => null),
         ]);
-        set({ frame, hardware: hw, loading: false });
+        set({
+          frame,
+          hardware: hw,
+          availablePolicies: pols?.available?.length ? pols.available : ['B1', 'B2', 'B3', 'P1'],
+          loading: false,
+        });
         connectWs();
       } catch (err) {
         set({ loading: false, error: err instanceof Error ? err.message : String(err) });
@@ -244,6 +253,11 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     applyConfig: async (cfg) => {
       const frame = await desktopApi.updateConfig(cfg);
+      set({ frame, selection: null });
+    },
+
+    setPolicy: async (policy) => {
+      const frame = await desktopApi.updateConfig({ policy });
       set({ frame, selection: null });
     },
 

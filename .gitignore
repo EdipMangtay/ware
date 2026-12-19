@@ -9,8 +9,8 @@ frontend/node_modules/
 frontend/dist/
 
 # Runtime logs, live results, and local exports
-results/
-exports/
+/results/
+/exports/
 *.log
 .DS_Store
 Thumbs.db
