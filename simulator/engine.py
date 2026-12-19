@@ -13,12 +13,17 @@ Uses a fine `tick_s = 0.2s` physics step for silky-smooth real-time motion.
 """
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
+from itertools import islice
 import math
 import random
 from typing import Any
 
+from policies import DecisionPolicy, make_policy
 from topology import ZONE_META, WarehouseTopology
+
+ALLOWED_ROBOT_RULES = ("earliest_finish", "first_idle")
 
 
 @dataclass
@@ -40,6 +45,10 @@ class SimConfig:
     battery_tasks: int = 12
     charge_s: float = 18.0
     seed: int = 2026
+    policy: str = "B1"
+    robot_rule: str = "earliest_finish"
+    event_log_limit: int = 20000
+    decision_log_limit: int = 5000
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -56,6 +65,10 @@ class SimConfig:
             "arrival_interval_s": self.arrival_interval_s,
             "battery_tasks": self.battery_tasks,
             "seed": self.seed,
+            "policy": self.policy,
+            "robot_rule": self.robot_rule,
+            "event_log_limit": self.event_log_limit,
+            "decision_log_limit": self.decision_log_limit,
         }
 
 
@@ -141,12 +154,19 @@ class WarehouseSimulator:
     def __init__(self, topology: WarehouseTopology, config: SimConfig | None = None) -> None:
         self.topo = topology
         self.cfg = config or SimConfig()
+        if self.cfg.robot_rule not in ALLOWED_ROBOT_RULES:
+            allowed = ", ".join(ALLOWED_ROBOT_RULES)
+            raise ValueError(f"Unknown robot_rule '{self.cfg.robot_rule}'. Allowed: {allowed}")
+        self.policy: DecisionPolicy = make_policy(self.cfg.policy)
         self.rng = random.Random(self.cfg.seed)
 
         self.tick: int = 0
         self.time_s: float = 0.0
         self.next_order_seq: int = 1
         self.next_arrival_s: float = 0.4
+
+        self.event_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.event_log_limit)
+        self.decision_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.decision_log_limit)
 
         self.belt_stopped_until_s: float | None = None
         self.orders: dict[str, SimOrder] = {}
@@ -194,6 +214,70 @@ class WarehouseSimulator:
                 SimPackingStation(id=bay.id, physical_id=bay.physical_id, world_pos=bay.world_pos)
             )
 
+    @staticmethod
+    def _path_length(start: tuple[float, float], waypoints: list[tuple[float, float]]) -> float:
+        total = 0.0
+        cx, cz = start
+        for wx, wz in waypoints:
+            total += math.hypot(wx - cx, wz - cz)
+            cx, cz = wx, wz
+        return total
+
+    @staticmethod
+    def _tail(dq: deque[dict[str, Any]], limit: int = 50) -> list[dict[str, Any]]:
+        return list(islice(reversed(dq), limit))[::-1]
+
+    def estimate_task_finish_s(self, robot: SimRobot, task: SimTask) -> float:
+        """Expected finish timestamp if ``robot`` is assigned ``task`` right now."""
+        wp_pick = self.topo.build_aisle_waypoints((robot.x, robot.z), task.pick_pos, robot.zone_id)
+        d_pick = self._path_length((robot.x, robot.z), wp_pick)
+        ix, iz = ZONE_META[robot.zone_id]["induction_pt"]
+        wp_drop = self.topo.build_aisle_waypoints(task.pick_pos, (ix, iz), robot.zone_id)
+        d_drop = self._path_length(task.pick_pos, wp_drop)
+        return (
+            self.time_s
+            + (d_pick + d_drop) / self.cfg.robot_speed_mps
+            + self.cfg.pick_s
+            + self.cfg.drop_s
+        )
+
+    def _log_event(
+        self,
+        event_type: str,
+        *,
+        order_id: str | None = None,
+        item_id: str | None = None,
+        task_id: str | None = None,
+        carrier_id: str | None = None,
+        resource_id: str | None = None,
+        from_state: str | None = None,
+        to_state: str | None = None,
+    ) -> None:
+        self.event_log.append(
+            {
+                "time_s": round(self.time_s, 3),
+                "type": event_type,
+                "order_id": order_id,
+                "item_id": item_id,
+                "task_id": task_id,
+                "carrier_id": carrier_id,
+                "resource_id": resource_id,
+                "from_state": from_state,
+                "to_state": to_state,
+            }
+        )
+
+    def log_decision(self, kind: str, details: dict[str, Any]) -> None:
+        """Record a policy decision entry (assign, release, or plan)."""
+        self.decision_log.append(
+            {
+                "time_s": round(self.time_s, 3),
+                "policy": self.policy.name,
+                "kind": kind,
+                "details": details,
+            }
+        )
+
     @property
     def belt_stopped(self) -> bool:
         return self.belt_stopped_until_s is not None and self.time_s < self.belt_stopped_until_s
@@ -236,6 +320,12 @@ class WarehouseSimulator:
             item_ids=item_ids,
         )
         self.orders[oid] = order
+        self._log_event(
+            "ORDER_ARRIVED",
+            order_id=oid,
+            from_state=None,
+            to_state=order.status,
+        )
         return order
 
     def _zone_local_claims(self, zone_id: str) -> int:
@@ -277,6 +367,16 @@ class WarehouseSimulator:
                 if r.failed_until_s is not None and self.time_s >= r.failed_until_s:
                     r.failed_until_s = None
                     r.state = "IDLE" if r.task_id is None else "MOVING_TO_PICK"
+                    t_rec = self.tasks.get(r.task_id) if r.task_id else None
+                    self._log_event(
+                        "DISRUPTION_END",
+                        order_id=t_rec.order_id if t_rec else None,
+                        item_id=t_rec.item_id if t_rec else None,
+                        task_id=r.task_id,
+                        resource_id=r.id,
+                        from_state="FAILED",
+                        to_state=r.state,
+                    )
                 continue
 
             # Battery charging recovery
@@ -288,12 +388,29 @@ class WarehouseSimulator:
                         r.charger_id = None
                     r.jobs_since_charge = 0
                     r.state = "IDLE"
+                    self._log_event(
+                        "ROBOT_CHARGE_END",
+                        resource_id=r.id,
+                        from_state="CHARGING",
+                        to_state="IDLE",
+                    )
                 continue
 
             if r.state == "MOVING_TO_PICK":
                 if self._advance_robot_along_path(r, dt):
                     r.state = "PICKING"
                     r.phase_timer_s = self.cfg.pick_s
+                    if r.task_id:
+                        task = self.tasks[r.task_id]
+                        self._log_event(
+                            "PICK_START",
+                            order_id=task.order_id,
+                            item_id=task.item_id,
+                            task_id=task.id,
+                            resource_id=r.id,
+                            from_state="MOVING_TO_PICK",
+                            to_state="PICKING",
+                        )
 
             elif r.state == "PICKING":
                 r.phase_timer_s -= dt
@@ -304,6 +421,15 @@ class WarehouseSimulator:
                     ix, iz = ZONE_META[r.zone_id]["induction_pt"]
                     r.waypoints = self.topo.build_aisle_waypoints((r.x, r.z), (ix, iz), r.zone_id)
                     r.state = "CARRYING"
+                    self._log_event(
+                        "PICK_END",
+                        order_id=task.order_id,
+                        item_id=task.item_id,
+                        task_id=task.id,
+                        resource_id=r.id,
+                        from_state="PICKING",
+                        to_state="CARRYING",
+                    )
 
             elif r.state == "CARRYING":
                 if self._advance_robot_along_path(r, dt):
@@ -315,7 +441,17 @@ class WarehouseSimulator:
                 if r.phase_timer_s <= 0 and r.task_id:
                     task = self.tasks[r.task_id]
                     task.status = "DONE"
-                    self._create_ready_carrier(task)
+                    carrier = self._create_ready_carrier(task)
+                    self._log_event(
+                        "DROP_END",
+                        order_id=task.order_id,
+                        item_id=task.item_id,
+                        task_id=task.id,
+                        carrier_id=carrier.id,
+                        resource_id=r.id,
+                        from_state="DROPPING",
+                        to_state="READY",
+                    )
                     r.task_id = None
                     r.jobs_since_charge += 1
                     # Charge if battery threshold reached & charger available
@@ -330,21 +466,41 @@ class WarehouseSimulator:
                             r.x, _, r.z = free_chg.world_pos
                             r.state = "CHARGING"
                             r.phase_timer_s = self.cfg.charge_s
+                            self._log_event(
+                                "ROBOT_CHARGE_START",
+                                resource_id=r.id,
+                                from_state="DROPPING",
+                                to_state="CHARGING",
+                            )
                             continue
                     r.state = "IDLE"
 
-        # Assign queued tasks to idle robots per zone (simple FIFO dispatch, respecting local buffer cap)
+        # Assign queued tasks to idle robots per zone via active policy & robot rule, respecting local buffer cap
         for zid in ("Z1", "Z2", "Z3", "Z4"):
             idle_robots = [r for r in self.robots.values() if r.zone_id == zid and r.state == "IDLE"]
             if not idle_robots:
                 continue
             queued = [t for t in self.tasks.values() if t.zone_id == zid and t.status == "QUEUED"]
-            for r in idle_robots:
-                if not queued:
+            if not queued:
+                continue
+            ordered_tasks = self.policy.prioritize_tasks(self, zid, queued)
+            available_robots = list(idle_robots)
+            for task in ordered_tasks:
+                if not available_robots:
                     break
                 if self._zone_local_claims(zid) >= self.cfg.buffer_slots_per_zone:
                     break
-                task = queued.pop(0)
+                if task.status != "QUEUED" or task.zone_id != zid:
+                    continue
+                if self.cfg.robot_rule == "first_idle":
+                    r = available_robots.pop(0)
+                else:
+                    r = min(
+                        available_robots,
+                        key=lambda rob: (self.estimate_task_finish_s(rob, task), rob.id),
+                    )
+                    available_robots.remove(r)
+                expected_finish_s = self.estimate_task_finish_s(r, task)
                 task.status = "ASSIGNED"
                 task.robot_id = r.id
                 r.task_id = task.id
@@ -353,8 +509,29 @@ class WarehouseSimulator:
                 order = self.orders[task.order_id]
                 if order.status == "CREATED":
                     order.status = "IN_PROGRESS"
+                self._log_event(
+                    "TASK_ASSIGNED",
+                    order_id=task.order_id,
+                    item_id=task.item_id,
+                    task_id=task.id,
+                    resource_id=r.id,
+                    from_state="QUEUED",
+                    to_state="ASSIGNED",
+                )
+                self.log_decision(
+                    "assign",
+                    {
+                        "task_id": task.id,
+                        "order_id": task.order_id,
+                        "item_id": task.item_id,
+                        "zone_id": zid,
+                        "robot_id": r.id,
+                        "robot_rule": self.cfg.robot_rule,
+                        "expected_finish_s": round(expected_finish_s, 3),
+                    },
+                )
 
-    def _create_ready_carrier(self, task: SimTask) -> None:
+    def _create_ready_carrier(self, task: SimTask) -> SimCarrier:
         zid = task.zone_id
         used_idx = {c.buffer_slot_idx for c in self.carriers.values() if c.zone_id == zid and c.state == "READY"}
         slot_idx = next((i for i in range(self.cfg.buffer_slots_per_zone) if i not in used_idx), 0)
@@ -362,7 +539,7 @@ class WarehouseSimulator:
         dx = 3.2 if ZONE_META[zid]["side"] == "west" else -3.2
         world = (round(ix + dx, 2), 0.92, round(iz + (slot_idx - 2) * 1.15, 2))
         cid = f"C:{task.item_id}"
-        self.carriers[cid] = SimCarrier(
+        carrier = SimCarrier(
             id=cid,
             item_id=task.item_id,
             order_id=task.order_id,
@@ -373,7 +550,9 @@ class WarehouseSimulator:
             buffer_slot_idx=slot_idx,
             world_pos=world,
         )
+        self.carriers[cid] = carrier
         self.items[task.item_id].location = f"BUFFER:{zid}"
+        return carrier
 
     def _try_admit_order_consolidation(self, order_id: str) -> bool:
         """Whole-order consolidation admission: atomically reserve slots for all items of an order."""
@@ -386,15 +565,30 @@ class WarehouseSimulator:
         reserved = [self.free_consolidation_slots.pop(0) for _ in range(needed)]
         self.consolidation_reserved[order_id] = reserved
         order.admitted = True
+        self._log_event(
+            "ORDER_ADMITTED",
+            order_id=order_id,
+            resource_id="CONSOLIDATION",
+            from_state=order.status,
+            to_state="ADMITTED",
+        )
         return True
 
     def _step_conveyor(self, dt: float) -> None:
+        if self.belt_stopped_until_s is not None and self.time_s >= self.belt_stopped_until_s:
+            self.belt_stopped_until_s = None
+            self._log_event(
+                "DISRUPTION_END",
+                resource_id="BELT",
+                from_state="STOPPED",
+                to_state="RUNNING",
+            )
         if self.belt_stopped:
             return
 
         headway_m = self.cfg.carrier_length_m + self.cfg.safe_gap_m
 
-        # 1. Advance active ON_BELT carriers smoothly along the 523.7m perimeter loop
+        # 1. Advance active ON_BELT carriers smoothly along the perimeter loop
         on_belt = [c for c in self.carriers.values() if c.state == "ON_BELT"]
         for c in on_belt:
             c.position_m += self.cfg.belt_speed_mps * dt
@@ -414,13 +608,28 @@ class WarehouseSimulator:
                     c.world_pos = self.slot_coords[slot_id]
                 c.world_yaw = 0.0
                 self.items[c.item_id].location = "CONSOLIDATION"
+                self._log_event(
+                    "BELT_EXIT",
+                    order_id=c.order_id,
+                    item_id=c.item_id,
+                    task_id=c.task_id,
+                    carrier_id=c.id,
+                    resource_id=slot_id or "CONSOLIDATION",
+                    from_state="ON_BELT",
+                    to_state="CONSOLIDATION",
+                )
             else:
                 c.world_pos, c.world_yaw = self.topo.sample_belt(c.position_m)
 
-        # 2. Release READY buffer carriers onto conveyor respecting safe headway & whole-order admission
+        # 2. Release READY buffer carriers onto conveyor via active policy, respecting safe headway & admission
         ready_carriers = [c for c in self.carriers.values() if c.state == "READY"]
+        if not ready_carriers:
+            return
+        ordered_carriers = self.policy.prioritize_releases(self, ready_carriers)
         active_positions = [c.position_m for c in self.carriers.values() if c.state == "ON_BELT"]
-        for c in ready_carriers:
+        for c in ordered_carriers:
+            if c.state != "READY":
+                continue
             entry_m = self.topo.zone_entry_m[c.zone_id]
             # Check hard safe headway clearance around entry merge point
             if any(abs(pos - entry_m) < headway_m for pos in active_positions):
@@ -432,6 +641,26 @@ class WarehouseSimulator:
             c.world_pos, c.world_yaw = self.topo.sample_belt(entry_m)
             active_positions.append(entry_m)
             self.items[c.item_id].location = "ON_BELT"
+            self._log_event(
+                "BELT_ENTER",
+                order_id=c.order_id,
+                item_id=c.item_id,
+                task_id=c.task_id,
+                carrier_id=c.id,
+                resource_id="BELT",
+                from_state="READY",
+                to_state="ON_BELT",
+            )
+            self.log_decision(
+                "release",
+                {
+                    "carrier_id": c.id,
+                    "order_id": c.order_id,
+                    "item_id": c.item_id,
+                    "zone_id": c.zone_id,
+                    "entry_m": entry_m,
+                },
+            )
 
     def _step_packing(self, dt: float) -> None:
         # Advance active packing jobs & recover failed stations
@@ -439,6 +668,13 @@ class WarehouseSimulator:
             if st.failed_until_s is not None:
                 if self.time_s >= st.failed_until_s:
                     st.failed_until_s = None
+                    self._log_event(
+                        "DISRUPTION_END",
+                        order_id=st.order_id,
+                        resource_id=st.id,
+                        from_state="FAILED",
+                        to_state="PACKING" if st.order_id else "IDLE",
+                    )
                 else:
                     continue
             if st.order_id:
@@ -470,6 +706,13 @@ class WarehouseSimulator:
                             "world_position": list(pkg_pos),
                         }
                     )
+                    self._log_event(
+                        "PACK_END",
+                        order_id=order.id,
+                        resource_id=st.id,
+                        from_state="PACKING",
+                        to_state="COMPLETED",
+                    )
                     st.order_id = None
                     st.remaining_s = 0.0
 
@@ -490,6 +733,7 @@ class WarehouseSimulator:
             if st.order_id is not None or (st.failed_until_s is not None and self.time_s < st.failed_until_s):
                 continue
             order = ready_orders.pop(0)
+            prev_status = order.status
             order.status = "PACKING"
             order.packing_station_id = st.id
             st.order_id = order.id
@@ -501,6 +745,13 @@ class WarehouseSimulator:
             # Release whole-order consolidation slots atomically on transfer to packing
             released = self.consolidation_reserved.pop(order.id, [])
             self.free_consolidation_slots.extend(released)
+            self._log_event(
+                "PACK_START",
+                order_id=order.id,
+                resource_id=st.id,
+                from_state=prev_status,
+                to_state="PACKING",
+            )
 
     def step(self, ticks: int = 1) -> None:
         dt = self.cfg.tick_s
@@ -513,6 +764,7 @@ class WarehouseSimulator:
                 self._spawn_order()
                 self.next_arrival_s = self.time_s + self.cfg.arrival_interval_s
 
+            self.policy.on_tick(self, self.time_s)
             self._step_robots(dt)
             self._step_conveyor(dt)
             self._step_packing(dt)
@@ -521,13 +773,38 @@ class WarehouseSimulator:
         dur = max(1.0, min(600.0, float(duration_s)))
         if kind == "BELT_STOP":
             self.belt_stopped_until_s = self.time_s + dur
+            self._log_event(
+                "DISRUPTION_START",
+                resource_id="BELT",
+                from_state="RUNNING",
+                to_state="STOPPED",
+            )
         elif kind == "ROBOT_FAILURE":
             rob = self.robots.get(target or "") or next(iter(self.robots.values()))
+            prev_state = rob.state
             rob.state = "FAILED"
             rob.failed_until_s = self.time_s + dur
+            t_fail = self.tasks.get(rob.task_id) if rob.task_id else None
+            self._log_event(
+                "DISRUPTION_START",
+                order_id=t_fail.order_id if t_fail else None,
+                item_id=t_fail.item_id if t_fail else None,
+                task_id=rob.task_id,
+                resource_id=rob.id,
+                from_state=prev_state,
+                to_state="FAILED",
+            )
         elif kind == "PACKING_FAILURE":
             st = next((p for p in self.packing if p.id == target), self.packing[0])
+            prev_state = "PACKING" if st.order_id else "IDLE"
             st.failed_until_s = self.time_s + dur
+            self._log_event(
+                "DISRUPTION_START",
+                order_id=st.order_id,
+                resource_id=st.id,
+                from_state=prev_state,
+                to_state="FAILED",
+            )
         else:
             raise ValueError(f"Unknown disruption kind: {kind}")
 
@@ -554,6 +831,8 @@ class WarehouseSimulator:
             "tick": self.tick,
             "time_s": round(self.time_s, 2),
             "tick_s": self.cfg.tick_s,
+            "policy": self.cfg.policy,
+            "robot_rule": self.cfg.robot_rule,
             "config": cfg_dict,
             "belt": {
                 "stopped": self.belt_stopped,
@@ -645,6 +924,8 @@ class WarehouseSimulator:
             ],
             "packages": self.packages[-36:],
             "charging_bays": dict(self.occupied_chargers),
+            "recent_events": self._tail(self.event_log, 50),
+            "recent_decisions": self._tail(self.decision_log, 50),
             "metrics": {
                 "completed_orders": len(completed),
                 "open_orders": len(open_orders),

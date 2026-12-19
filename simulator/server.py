@@ -18,10 +18,11 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from engine import SimConfig, WarehouseSimulator
 from hardware import HardwareMonitor
+from policies import POLICIES
 from topology import WarehouseTopology
 
 
@@ -33,6 +34,16 @@ class ConfigUpdate(BaseModel):
     robot_speed_mps: float = Field(default=2.6, ge=0.8, le=6.0)
     belt_speed_mps: float = Field(default=2.4, ge=0.6, le=5.0)
     arrival_interval_s: float = Field(default=14.0, ge=3.0, le=60.0)
+    policy: str | None = Field(default=None)
+    robot_rule: Literal["earliest_finish", "first_idle"] | None = Field(default=None)
+
+    @field_validator("policy")
+    @classmethod
+    def validate_policy(cls, value: str | None) -> str | None:
+        if value is not None and value not in POLICIES:
+            available = ", ".join(POLICIES.keys())
+            raise ValueError(f"Unknown policy '{value}'. Available policies: {available}")
+        return value
 
 
 class SimCommand(BaseModel):
@@ -158,6 +169,15 @@ async def hardware():
     return await asyncio.to_thread(hw.snapshot)
 
 
+@app.get("/api/policies")
+async def get_policies():
+    async with runtime.lock:
+        return {
+            "available": list(POLICIES.keys()),
+            "active": runtime.cfg.policy,
+        }
+
+
 @app.get("/api/state")
 async def get_state():
     async with runtime.lock:
@@ -182,6 +202,11 @@ async def update_config(body: ConfigUpdate):
         robot_speed_mps=body.robot_speed_mps,
         belt_speed_mps=body.belt_speed_mps,
         arrival_interval_s=body.arrival_interval_s,
+        policy=body.policy if body.policy is not None else runtime.cfg.policy,
+        robot_rule=body.robot_rule if body.robot_rule is not None else runtime.cfg.robot_rule,
+        seed=runtime.cfg.seed,
+        event_log_limit=runtime.cfg.event_log_limit,
+        decision_log_limit=runtime.cfg.decision_log_limit,
     )
     return await runtime.reset(cfg)
 
