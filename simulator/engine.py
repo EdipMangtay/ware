@@ -179,6 +179,8 @@ class WarehouseSimulator:
         self.record_logs: bool = True
         self.event_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.event_log_limit)
         self.decision_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.decision_log_limit)
+        self._trace_assignments: list[dict[str, Any]] | None = None
+        self._trace_reservations: list[dict[str, Any]] | None = None
 
         self.belt_stopped_until_s: float | None = None
         self.orders: dict[str, SimOrder] = {}
@@ -314,6 +316,8 @@ class WarehouseSimulator:
         cloned.next_arrival_s = self.next_arrival_s
 
         cloned.record_logs = record_logs
+        cloned._trace_assignments = None
+        cloned._trace_reservations = None
         if record_logs:
             cloned.event_log = deque((dict(e) for e in self.event_log), maxlen=self.cfg.event_log_limit)
             cloned.decision_log = deque(
@@ -681,6 +685,14 @@ class WarehouseSimulator:
                         "expected_finish_s": round(expected_finish_s, 3),
                     },
                 )
+                if self._trace_assignments is not None:
+                    self._trace_assignments.append(
+                        {
+                            "task_id": task.id,
+                            "robot_id": r.id,
+                            "time_s": round(self.time_s, 3),
+                        }
+                    )
 
     def _create_ready_carrier(self, task: SimTask) -> SimCarrier:
         zid = task.zone_id
@@ -812,6 +824,15 @@ class WarehouseSimulator:
                     "entry_m": entry_m,
                 },
             )
+            if self._trace_reservations is not None:
+                self._trace_reservations.append(
+                    {
+                        "item_id": c.item_id,
+                        "zone_id": c.zone_id,
+                        "entry_time_s": round(self.time_s, 3),
+                        "entry_position_m": entry_m,
+                    }
+                )
 
     def _step_packing(self, dt: float) -> None:
         # Advance active packing jobs & recover failed stations
@@ -908,7 +929,7 @@ class WarehouseSimulator:
         dt = self.cfg.tick_s
         for _ in range(max(1, ticks)):
             self.tick += 1
-            self.time_s = round(self.tick * dt, 3)
+            self.time_s = round(self.time_s + dt, 3)
 
             # Continuous synthetic order arrivals
             if (

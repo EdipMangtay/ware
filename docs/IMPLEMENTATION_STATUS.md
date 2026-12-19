@@ -12,6 +12,6 @@ Tracks progress of the WareTwin optimization & decision-layer milestones (Tasks 
 | Scenario control (`auto_orders`, `initial_orders`, `max_open_orders`) + separate RNG streams | Done | `simulator/engine.py`, `simulator/server.py` | `simulator/test_scenarios.py`, `simulator/test_policies.py` |
 | Simulator cloning (`WarehouseSimulator.clone`) | Done | `simulator/engine.py` | `simulator/test_scenarios.py` |
 | Hand-verified physical scenario tests (cases 1–5 + clone, CRN, B2) | Done | `simulator/test_scenarios.py` | `simulator/test_scenarios.py` |
-| Schedule builder + timed belt reservations + J(X, t) | Planned (Task 3) | — | — |
+| Schedule builder + timed belt reservations + J(X, t) | Done (25.11 ms/eval, 39.83 evals/s @ 600s B1, 120s horizon, 0.4s tick) | `simulator/policies/sequence.py`, `simulator/planning/schedule_builder.py`, `simulator/planning/__init__.py`, `simulator/engine.py`, `scripts/bench_builder.py` | `simulator/test_schedule_builder.py` |
 | GWO core + B3 (release-only GWO) + P1 (integrated GWO) | Planned (Task 4) | — | — |
 | Headless comparison runner + stats + UI policy selector + docs | Planned (Task 5) | — | — |
