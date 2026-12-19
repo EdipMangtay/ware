@@ -49,6 +49,7 @@ class ConfigUpdate(BaseModel):
     gwo_horizon_s: float | None = Field(default=None, ge=20.0, le=600.0)
     replan_interval_s: float | None = Field(default=None, ge=2.0, le=300.0)
     starvation_guard_s: float | None = Field(default=None, ge=10.0, le=3600.0)
+    disruption_scenario: Literal["none", "standard"] | None = Field(default=None)
 
     @field_validator("policy")
     @classmethod
@@ -284,6 +285,11 @@ async def update_config(body: ConfigUpdate):
     else:
         next_guard = runtime.cfg.starvation_guard_s
 
+    if body.disruption_scenario is not None:
+        next_disruption: str | None = None if body.disruption_scenario == "none" else body.disruption_scenario
+    else:
+        next_disruption = runtime.cfg.disruption_scenario
+
     cfg = SimConfig(
         robots_per_zone=body.robots_per_zone if body.robots_per_zone is not None else runtime.cfg.robots_per_zone,
         buffer_slots_per_zone=body.buffer_slots_per_zone if body.buffer_slots_per_zone is not None else runtime.cfg.buffer_slots_per_zone,
@@ -306,6 +312,7 @@ async def update_config(body: ConfigUpdate):
         gwo_horizon_s=body.gwo_horizon_s if body.gwo_horizon_s is not None else runtime.cfg.gwo_horizon_s,
         replan_interval_s=body.replan_interval_s if body.replan_interval_s is not None else runtime.cfg.replan_interval_s,
         starvation_guard_s=next_guard,
+        disruption_scenario=next_disruption,
         seed=runtime.cfg.seed,
         event_log_limit=runtime.cfg.event_log_limit,
         decision_log_limit=runtime.cfg.decision_log_limit,

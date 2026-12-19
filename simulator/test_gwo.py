@@ -233,11 +233,11 @@ def test_common_random_numbers_p1_vs_b1():
 
 
 def test_api_registers_b3_and_p1_and_validates_gwo_config():
-    assert set(POLICIES.keys()) == {"B1", "B2", "B2g", "B3", "P1", "P1g"}
+    assert set(POLICIES.keys()) == {"B1", "B2", "B2g", "B3", "P1", "P1g", "P1r"}
     with TestClient(app) as client:
         res = client.get("/api/policies")
         assert res.status_code == 200
-        assert set(res.json()["available"]) == {"B1", "B2", "B2g", "B3", "P1", "P1g"}
+        assert set(res.json()["available"]) == {"B1", "B2", "B2g", "B3", "P1", "P1g", "P1r"}
 
         # Invalid GWO parameter rejected with 422
         bad = client.post("/api/config", json={"gwo_population": 1})

@@ -83,6 +83,7 @@ interface StudioState {
     robot_speed_mps: number;
     belt_speed_mps: number;
     arrival_interval_s: number;
+    disruption_scenario?: 'none' | 'standard';
   }) => Promise<void>;
   setPolicy: (policy: string) => Promise<void>;
   injectDisruption: (kind: 'ROBOT_FAILURE' | 'BELT_STOP' | 'PACKING_FAILURE', target: string | null, durationS: number) => Promise<void>;

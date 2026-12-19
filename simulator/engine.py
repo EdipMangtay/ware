@@ -26,6 +26,7 @@ from topology import ZONE_META, WarehouseTopology
 
 ALLOWED_ROBOT_RULES = ("earliest_finish", "first_idle")
 ALLOWED_GWO_BUDGET_MODES = ("wall", "iterations")
+ALLOWED_DISRUPTION_SCENARIOS = (None, "standard")
 
 
 @dataclass
@@ -63,6 +64,7 @@ class SimConfig:
     gwo_horizon_s: float = 120.0
     replan_interval_s: float = 30.0
     starvation_guard_s: float | None = None
+    disruption_scenario: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -95,6 +97,7 @@ class SimConfig:
             "gwo_horizon_s": self.gwo_horizon_s,
             "replan_interval_s": self.replan_interval_s,
             "starvation_guard_s": self.starvation_guard_s,
+            "disruption_scenario": self.disruption_scenario,
         }
 
 
@@ -190,7 +193,11 @@ class WarehouseSimulator:
             raise ValueError(
                 f"Unknown gwo_budget_mode '{self.cfg.gwo_budget_mode}'. Allowed: {allowed_modes}"
             )
-        if self.cfg.policy in ("B3", "P1", "P1g"):
+        if self.cfg.disruption_scenario not in ALLOWED_DISRUPTION_SCENARIOS:
+            raise ValueError(
+                f"Unknown disruption_scenario '{self.cfg.disruption_scenario}'. Allowed: None, 'standard'"
+            )
+        if self.cfg.policy in ("B3", "P1", "P1g", "P1r"):
             self.policy: DecisionPolicy = make_policy(
                 self.cfg.policy,
                 replan_interval_s=self.cfg.replan_interval_s,
@@ -211,6 +218,7 @@ class WarehouseSimulator:
         self.order_rng: random.Random = random.Random(self.cfg.seed)
         self.rng: random.Random = self.order_rng
         self.planner_rng: random.Random = random.Random(self.cfg.seed * 7919 + 1)
+        self.disruption_rng: random.Random = random.Random(self.cfg.seed * 104729 + 7)
 
         self.tick: int = 0
         self.time_s: float = 0.0
@@ -242,11 +250,37 @@ class WarehouseSimulator:
         self.occupied_chargers: dict[str, str] = {}  # charger_id -> robot_id
 
         self._init_resources()
+        self.disruption_schedule: list[dict[str, Any]] = self._build_disruption_schedule()
+        self._next_disruption_idx: int = 0
+        self.injected_disruptions: list[dict[str, Any]] = []
         # Seed initial orders so warehouse comes alive immediately (when enabled)
         if self.cfg.initial_orders:
             self._spawn_order(zones=["Z1", "Z2", "Z4"])
             self._spawn_order(zones=["Z1", "Z3"])
             self._spawn_order(zones=["Z2", "Z3", "Z4"])
+
+    def _build_disruption_schedule(self) -> list[dict[str, Any]]:
+        """Generate a deterministic, policy-independent disruption schedule from ``disruption_rng``."""
+        if self.cfg.disruption_scenario != "standard":
+            return []
+        schedule: list[dict[str, Any]] = [
+            {"time_s": 600.0, "kind": "BELT_STOP", "target": None, "duration_s": 90.0},
+        ]
+        # t = 900 s: ROBOT_FAILURE of 2 random robots of one random zone for 120 s
+        zone_id = self.disruption_rng.choice(["Z1", "Z2", "Z3", "Z4"])
+        zone_robots = [r.id for r in self.robots.values() if r.zone_id == zone_id]
+        chosen_robots = self.disruption_rng.sample(zone_robots, k=min(2, len(zone_robots)))
+        for rid in chosen_robots:
+            schedule.append(
+                {"time_s": 900.0, "kind": "ROBOT_FAILURE", "target": rid, "duration_s": 120.0}
+            )
+        # t = 1200 s: PACKING_FAILURE of 1 random station for 120 s
+        if self.packing:
+            station = self.disruption_rng.choice([p.id for p in self.packing])
+            schedule.append(
+                {"time_s": 1200.0, "kind": "PACKING_FAILURE", "target": station, "duration_s": 120.0}
+            )
+        return schedule
 
     def _init_resources(self) -> None:
         for zid in ("Z1", "Z2", "Z3", "Z4"):
@@ -351,6 +385,11 @@ class WarehouseSimulator:
         cloned.rng = cloned.order_rng
         cloned.planner_rng = random.Random()
         cloned.planner_rng.setstate(self.planner_rng.getstate())
+        cloned.disruption_rng = random.Random()
+        cloned.disruption_rng.setstate(self.disruption_rng.getstate())
+        cloned.disruption_schedule = [dict(ev) for ev in self.disruption_schedule]
+        cloned._next_disruption_idx = self._next_disruption_idx
+        cloned.injected_disruptions = [dict(ev) for ev in self.injected_disruptions]
 
         cloned.tick = self.tick
         cloned.time_s = self.time_s
@@ -531,7 +570,11 @@ class WarehouseSimulator:
         active = sum(
             1
             for r in self.robots.values()
-            if r.zone_id == zone_id and r.state in ("MOVING_TO_PICK", "PICKING", "CARRYING", "DROPPING")
+            if r.zone_id == zone_id
+            and (
+                r.state in ("MOVING_TO_PICK", "PICKING", "CARRYING", "DROPPING")
+                or (r.state == "FAILED" and r.task_id is not None)
+            )
         )
         return ready + active
 
@@ -990,6 +1033,15 @@ class WarehouseSimulator:
                 self._spawn_order()
                 self.next_arrival_s = self.time_s + self.cfg.arrival_interval_s
 
+            # Inject scheduled scenario disruptions before policy tick so planners/repair react immediately
+            while (
+                self._next_disruption_idx < len(self.disruption_schedule)
+                and self.time_s >= self.disruption_schedule[self._next_disruption_idx]["time_s"] - 1e-9
+            ):
+                ev = self.disruption_schedule[self._next_disruption_idx]
+                self._next_disruption_idx += 1
+                self.inject(ev["kind"], ev["target"], ev["duration_s"])
+
             self.policy.on_tick(self, self.time_s)
             self._step_robots(dt)
             self._step_conveyor(dt)
@@ -997,7 +1049,9 @@ class WarehouseSimulator:
 
     def inject(self, kind: str, target: str | None, duration_s: float) -> None:
         dur = max(1.0, min(600.0, float(duration_s)))
+        resolved_target: str | None = target
         if kind == "BELT_STOP":
+            resolved_target = "BELT"
             self.belt_stopped_until_s = self.time_s + dur
             self._log_event(
                 "DISRUPTION_START",
@@ -1007,6 +1061,7 @@ class WarehouseSimulator:
             )
         elif kind == "ROBOT_FAILURE":
             rob = self.robots.get(target or "") or next(iter(self.robots.values()))
+            resolved_target = rob.id
             prev_state = rob.state
             rob.state = "FAILED"
             rob.failed_until_s = self.time_s + dur
@@ -1022,6 +1077,7 @@ class WarehouseSimulator:
             )
         elif kind == "PACKING_FAILURE":
             st = next((p for p in self.packing if p.id == target), self.packing[0])
+            resolved_target = st.id
             prev_state = "PACKING" if st.order_id else "IDLE"
             st.failed_until_s = self.time_s + dur
             self._log_event(
@@ -1033,6 +1089,15 @@ class WarehouseSimulator:
             )
         else:
             raise ValueError(f"Unknown disruption kind: {kind}")
+        self.injected_disruptions.append(
+            {
+                "time_s": round(self.time_s, 3),
+                "kind": kind,
+                "target": resolved_target,
+                "duration_s": dur,
+                "end_s": round(self.time_s + dur, 3),
+            }
+        )
 
     def add_order(self, zones: list[str], due_after_s: float = 360.0) -> SimOrder:
         valid = [z for z in zones if z in ("Z1", "Z2", "Z3", "Z4")]

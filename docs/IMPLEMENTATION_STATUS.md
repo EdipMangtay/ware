@@ -20,5 +20,7 @@ Tracks progress of the WareTwin optimization & decision-layer milestones (Tasks 
 | Metrics & statistics (`metrics.py`, CI95, paired diff vs B1, Wilcoxon p, boxplots, `summary_all.csv`) | Done | `simulator/experiments/metrics.py`, `simulator/experiments/run_compare.py` | `simulator/test_experiments.py` |
 | UI policy selector + planner summary | Done | `frontend/src/components/ControlDock.tsx`, `frontend/src/components/InspectorDrawer.tsx`, `frontend/src/state/studioStore.ts`, `frontend/src/services/desktopApi.ts`, `frontend/src/types/simulation.ts` | `npm run build` (`tsc --noEmit && vite build`) |
 | B4 integrated local search | Not started | — | — |
-| H3 disruption repair variant | Not started | — | — |
+| H3 disruption repair variant (`P1r`) | Done | `simulator/policies/planned.py`, `simulator/policies/registry.py`, `simulator/engine.py` | `simulator/test_h3.py`, `simulator/test_gwo.py` |
+| CRN disruption scenarios (`disruption_scenario="standard"`, `--disruptions`) | Done | `simulator/engine.py`, `simulator/server.py`, `simulator/experiments/run_compare.py`, `frontend/src/components/ControlDock.tsx` | `simulator/test_h3.py` |
+| H3 disruption recovery & delay metrics (`affected_*`, `recovery_time_s`, `accumulated_delay_s`, `plan_changes`, `p1_vs_p1r.csv`) | Done | `simulator/experiments/metrics.py`, `simulator/experiments/run_compare.py` | `simulator/test_h3.py` |
 | Order-tracking and decision-review screens | Not started | — | — |

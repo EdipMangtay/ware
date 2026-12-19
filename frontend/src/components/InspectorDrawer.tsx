@@ -135,7 +135,7 @@ export function InspectorDrawer() {
                 {st.policy ?? 'B1'} · {st.robot_rule ?? 'earliest_finish'}
               </span>
             </div>
-            {(st.policy === 'B3' || st.policy === 'P1' || st.policy === 'P1g' || st.planner) && (
+            {(st.policy === 'B3' || st.policy === 'P1' || st.policy === 'P1g' || st.policy === 'P1r' || st.planner) && (
               <div className="wt-inv-row">
                 <span>GWO Planner</span>
                 {st.planner ? (

@@ -45,6 +45,7 @@ _T_CRIT_95: dict[int, float] = {
 
 MAIN_SUMMARY_METRICS: tuple[str, ...] = (
     "mean_completion_s",
+    "all_orders_mean_s",
     "median_completion_s",
     "p95_completion_s",
     "late_rate",
@@ -56,6 +57,22 @@ MAIN_SUMMARY_METRICS: tuple[str, ...] = (
     "mean_decision_wall_ms",
     "plans_accepted",
     "total_evaluations",
+    "affected_mean_completion_s",
+    "affected_late_rate",
+    "recovery_time_s",
+    "accumulated_delay_s",
+    "plan_changes",
+    "repair_count",
+)
+
+H3_PAIR_METRICS: tuple[str, ...] = (
+    "affected_mean_completion_s",
+    "accumulated_delay_s",
+    "recovery_time_s",
+    "mean_completion_s",
+    "all_orders_mean_s",
+    "affected_late_rate",
+    "plan_changes",
 )
 
 # Per-process cached immutable topology for multiprocessing workers
@@ -88,6 +105,7 @@ def _execute_single_run(spec: dict[str, Any]) -> dict[str, Any]:
         gwo_horizon_s=float(spec["gwo_horizon_s"]),
         replan_interval_s=float(spec["replan_interval_s"]),
         starvation_guard_s=spec["starvation_guard_s"],
+        disruption_scenario=spec["disruption_scenario"],
     )
     sim = WarehouseSimulator(topo, cfg)
     t0 = perf_counter()
@@ -107,6 +125,10 @@ def _execute_single_run(spec: dict[str, Any]) -> dict[str, Any]:
         (o.arrival_s, tuple(sim.items[iid].zone_id for iid in o.item_ids))
         for o in sim.orders.values()
     ]
+    disruption_stream = [
+        (ev["time_s"], ev["kind"], ev["target"], ev["duration_s"])
+        for ev in sim.injected_disruptions
+    ]
     return {
         "load_name": str(spec["load_name"]),
         "arrival_interval_s": float(spec["arrival_interval_s"]),
@@ -116,6 +138,7 @@ def _execute_single_run(spec: dict[str, Any]) -> dict[str, Any]:
         "metrics": metrics,
         "post_warmup_comp": post_warmup_comp,
         "order_stream": order_stream,
+        "disruption_stream": disruption_stream,
     }
 
 
@@ -249,12 +272,16 @@ def _summarize_load(
     policy_order = {p: i for i, p in enumerate(policies)}
     ordered = sorted(results_for_load, key=lambda r: (r["seed"], policy_order[r["policy"]]))
 
-    # Check common random numbers: every policy for a seed must see the exact same (arrival_s, zones) list
+    # Check common random numbers: every policy for a seed must see the exact same (arrival_s, zones)
+    # and the exact same disruption schedule.
     streams_by_seed: dict[int, dict[str, list[tuple[float, tuple[str, ...]]]]] = {}
+    disruptions_by_seed: dict[int, dict[str, list[tuple[float, str, str | None, float]]]] = {}
     for res in ordered:
         streams_by_seed.setdefault(res["seed"], {})[res["policy"]] = res["order_stream"]
+        disruptions_by_seed.setdefault(res["seed"], {})[res["policy"]] = res["disruption_stream"]
 
     crn_ok_by_seed: dict[int, bool] = {}
+    disrupt_ok_by_seed: dict[int, bool] = {}
     for seed in seed_list:
         pol_streams = streams_by_seed.get(seed, {})
         unique_streams = {tuple(s) for s in pol_streams.values()}
@@ -264,6 +291,16 @@ def _summarize_load(
             counts = {p: len(s) for p, s in pol_streams.items()}
             print(
                 f"WARNING: CRN order-stream mismatch on load={load_name} seed={seed}: order counts={counts}",
+                file=sys.stderr,
+            )
+
+        pol_dis = disruptions_by_seed.get(seed, {})
+        unique_dis = {tuple(d) for d in pol_dis.values()}
+        d_ok = len(unique_dis) <= 1
+        disrupt_ok_by_seed[seed] = d_ok
+        if not d_ok:
+            print(
+                f"WARNING: Disruption-schedule mismatch on load={load_name} seed={seed}",
                 file=sys.stderr,
             )
 
@@ -278,6 +315,7 @@ def _summarize_load(
             "seed": res["seed"],
             "policy": res["policy"],
             "crn_paired": crn_ok_by_seed[res["seed"]],
+            "disruptions_paired": disrupt_ok_by_seed[res["seed"]],
             "run_wall_s": res["run_wall_s"],
             **res["metrics"],
         }
@@ -361,7 +399,57 @@ def _summarize_load(
 
     if print_table:
         crn_all_ok = all(crn_ok_by_seed.values())
-        _print_console_table(policies, summary_rows, load_dir, load_label, crn_all_ok)
+        dis_all_ok = all(disrupt_ok_by_seed.values())
+        _print_console_table(policies, summary_rows, load_dir, load_label, crn_all_ok, dis_all_ok)
+
+    # Dedicated paired H3 comparison P1 - P1r whenever both are present
+    if "P1" in policies and "P1r" in policies:
+        h3_rows: list[dict[str, Any]] = []
+        for metric_name in H3_PAIR_METRICS:
+            p1_vals: list[float] = []
+            p1r_vals: list[float] = []
+            diffs: list[float] = []
+            for seed in seed_list:
+                r_p1 = by_policy_seed.get(("P1", seed))
+                r_p1r = by_policy_seed.get(("P1r", seed))
+                if (
+                    r_p1
+                    and r_p1r
+                    and r_p1.get(metric_name) is not None
+                    and r_p1r.get(metric_name) is not None
+                ):
+                    v1 = float(r_p1[metric_name])
+                    v2 = float(r_p1r[metric_name])
+                    p1_vals.append(v1)
+                    p1r_vals.append(v2)
+                    diffs.append(v1 - v2)
+            mu1, h1, _, _ = mean_and_ci95(p1_vals)
+            mu2, h2, _, _ = mean_and_ci95(p1r_vals)
+            d_mu, d_h, d_lo, d_hi = mean_and_ci95(diffs)
+            wp = wilcoxon_pvalue(diffs) if diffs else "n/a"
+            h3_rows.append(
+                {
+                    "load": load_name,
+                    "metric": metric_name,
+                    "n_seeds": len(diffs),
+                    "P1_mean": _fmt_num(mu1),
+                    "P1_ci95_half": _fmt_num(h1),
+                    "P1r_mean": _fmt_num(mu2),
+                    "P1r_ci95_half": _fmt_num(h2),
+                    "diff_P1_minus_P1r_mean": _fmt_num(d_mu),
+                    "diff_ci95_half": _fmt_num(d_h),
+                    "diff_ci95_low": _fmt_num(d_lo),
+                    "diff_ci95_high": _fmt_num(d_hi),
+                    "wilcoxon_p": wp,
+                }
+            )
+        p1_vs_p1r_csv = load_dir / "p1_vs_p1r.csv"
+        with p1_vs_p1r_csv.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=list(h3_rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(h3_rows)
+        if print_table:
+            _print_h3_pair_table(h3_rows, load_label)
 
     return summary_rows
 
@@ -387,6 +475,7 @@ def run_comparison(
     gwo_horizon_s: float = 120.0,
     replan_interval_s: float = 30.0,
     starvation_guard_s: float | None = None,
+    disruptions: str = "none",
     jobs: int | None = None,
     print_table: bool = True,
 ) -> Path:
@@ -396,6 +485,9 @@ def run_comparison(
             raise ValueError(f"Unknown policy '{p}'. Available: {', '.join(POLICIES.keys())}")
     if gwo_budget_mode not in ("wall", "iterations"):
         raise ValueError(f"Unknown gwo_budget_mode '{gwo_budget_mode}'. Expected 'wall' or 'iterations'.")
+    if disruptions not in ("none", "standard"):
+        raise ValueError(f"Unknown disruptions '{disruptions}'. Expected 'none' or 'standard'.")
+    disruption_scenario: str | None = None if disruptions == "none" else disruptions
 
     multi_load_mode = loads is not None and len(loads) > 0
     if multi_load_mode:
@@ -446,6 +538,7 @@ def run_comparison(
                         "gwo_horizon_s": gwo_horizon_s,
                         "replan_interval_s": replan_interval_s,
                         "starvation_guard_s": starvation_guard_s,
+                        "disruption_scenario": disruption_scenario,
                     }
                 )
 
@@ -508,6 +601,7 @@ def run_comparison(
         "gwo_horizon_s": gwo_horizon_s,
         "replan_interval_s": replan_interval_s,
         "starvation_guard_s": starvation_guard_s,
+        "disruptions": disruptions,
         "jobs": eff_jobs,
         "total_wall_s": total_wall_s,
     }
@@ -525,6 +619,7 @@ def _print_console_table(
     load_dir: Path,
     load_label: str,
     crn_all_ok: bool,
+    dis_all_ok: bool = True,
 ) -> None:
     lookup = {(r["policy"], r["metric"]): r for r in summary_rows}
     header = (
@@ -532,7 +627,10 @@ def _print_console_table(
         f"{'P95(s)':>9} {'OpenEnd':>8} {'Thrpt(/h)':>10} {'LateRate':>9} "
         f"{'PlanWall(ms)':>13} {'Evals':>8}"
     )
-    print(f"\n=== Load: {load_label} | CRN paired: {'OK' if crn_all_ok else 'MISMATCH'} ===")
+    print(
+        f"\n=== Load: {load_label} | CRN paired: {'OK' if crn_all_ok else 'MISMATCH'} "
+        f"| Disruptions paired: {'OK' if dis_all_ok else 'MISMATCH'} ==="
+    )
     print("=" * len(header))
     print(header)
     print("-" * len(header))
@@ -558,6 +656,25 @@ def _print_console_table(
         )
     print("=" * len(header))
     print(f"Load outputs: {load_dir.resolve()}")
+
+
+def _print_h3_pair_table(h3_rows: list[dict[str, Any]], load_label: str) -> None:
+    header = (
+        f"{'Metric':<28} {'P1':>16} {'P1r':>16} {'Diff (P1-P1r)':>18} {'Wilcoxon p':>11}"
+    )
+    print(f"\n--- H3 Paired Comparison (P1 - P1r) | {load_label} ---")
+    print(header)
+    print("-" * len(header))
+    for r in h3_rows:
+        p1_s = f"{r['P1_mean']}±{r['P1_ci95_half']}" if r["P1_mean"] else "n/a"
+        p1r_s = f"{r['P1r_mean']}±{r['P1r_ci95_half']}" if r["P1r_mean"] else "n/a"
+        diff_s = (
+            f"{r['diff_P1_minus_P1r_mean']}±{r['diff_ci95_half']}"
+            if r["diff_P1_minus_P1r_mean"]
+            else "n/a"
+        )
+        print(f"{r['metric']:<28} {p1_s:>16} {p1r_s:>16} {diff_s:>18} {str(r['wilcoxon_p']):>11}")
+    print("-" * len(header))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -602,6 +719,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--gwo-horizon-s", type=float, default=120.0)
     parser.add_argument("--replan-interval-s", type=float, default=30.0)
     parser.add_argument("--starvation-guard-s", type=float, default=None)
+    parser.add_argument(
+        "--disruptions",
+        choices=["none", "standard"],
+        default="none",
+        help="Disruption scenario: 'none' (default) or 'standard' (600s belt, 900s 2 robots, 1200s packer).",
+    )
     parser.add_argument("--jobs", type=int, default=default_jobs, help=f"Parallel worker processes (default: {default_jobs}).")
     parser.add_argument("--quick", action="store_true", help="Smoke-test mode: 2 seeds, 600 s.")
     return parser.parse_args(argv)
@@ -631,6 +754,7 @@ def main(argv: list[str] | None = None) -> Path:
         gwo_horizon_s=args.gwo_horizon_s,
         replan_interval_s=args.replan_interval_s,
         starvation_guard_s=args.starvation_guard_s,
+        disruptions=args.disruptions,
         jobs=args.jobs,
     )
 

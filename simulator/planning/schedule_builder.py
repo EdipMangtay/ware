@@ -207,6 +207,8 @@ def build_schedule(
     clone = sim.clone(record_logs=False)
     clone._skip_visuals = True
     clone.cfg.auto_orders = False
+    clone.cfg.disruption_scenario = None
+    clone._next_disruption_idx = len(clone.disruption_schedule)
     clone.cfg.tick_s = lookahead_tick_s
     clone.policy = SequencePolicy(prep_priority, release_priority)
 
