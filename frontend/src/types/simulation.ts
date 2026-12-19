@@ -23,6 +23,29 @@ export interface SimConfigState {
   arrival_interval_s: number;
   battery_tasks: number;
   seed: number;
+  policy?: string;
+  robot_rule?: string;
+  max_open_orders?: number;
+}
+
+export interface PlannerSummary {
+  J_best: number | null;
+  J_incumbent: number | null;
+  J_B1: number | null;
+  J_B2: number | null;
+  accepted: boolean;
+  evaluations: number;
+  iterations: number;
+  wall_ms: number;
+  changed_task_positions: number;
+  changed_release_positions: number;
+  trigger?: string;
+  time_s?: number;
+}
+
+export interface PoliciesResponse {
+  available: string[];
+  active: string;
 }
 
 export interface Order {
@@ -95,6 +118,9 @@ export interface SimSnapshot {
   tick: number;
   time_s: number;
   tick_s: number;
+  policy?: string;
+  robot_rule?: string;
+  planner?: PlannerSummary | null;
   config: SimConfigState;
   belt: { stopped: boolean; restore_at_s: number | null };
   consolidation: { reserved_slots: number; capacity_slots: number };

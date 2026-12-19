@@ -33,6 +33,7 @@ export function ControlDock({
   onCaptureScreenshot: () => void;
 }) {
   const frame = useStudioStore((s) => s.frame);
+  const availablePolicies = useStudioStore((s) => s.availablePolicies);
   const cameraMode = useStudioStore((s) => s.cameraMode);
   const bookmarks = useStudioStore((s) => s.bookmarks);
   const presentationMode = useStudioStore((s) => s.presentationMode);
@@ -43,6 +44,7 @@ export function ControlDock({
   const step = useStudioStore((s) => s.step);
   const reset = useStudioStore((s) => s.reset);
   const applyConfig = useStudioStore((s) => s.applyConfig);
+  const setPolicy = useStudioStore((s) => s.setPolicy);
   const injectDisruption = useStudioStore((s) => s.injectDisruption);
   const addManualOrder = useStudioStore((s) => s.addManualOrder);
   const setCameraMode = useStudioStore((s) => s.setCameraMode);
@@ -322,6 +324,23 @@ export function ControlDock({
               <option value={8}>8×</option>
             </select>
           </div>
+        </div>
+
+        <div className="wt-dock-sep" />
+
+        <div className="wt-dock-group">
+          <select
+            className="wt-select-sm"
+            value={frame?.state.policy ?? 'B1'}
+            onChange={(e) => setPolicy(e.target.value)}
+            title="Decision Policy"
+          >
+            {availablePolicies.map((pol) => (
+              <option key={pol} value={pol}>
+                Policy: {pol}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="wt-dock-sep" />

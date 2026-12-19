@@ -28,13 +28,13 @@ from topology import WarehouseTopology
 
 
 class ConfigUpdate(BaseModel):
-    robots_per_zone: int = Field(default=4, ge=1, le=16)
-    buffer_slots_per_zone: int = Field(default=6, ge=2, le=16)
-    consolidation_slots: int = Field(default=24, ge=8, le=120)
-    packing_stations: int = Field(default=5, ge=1, le=5)
-    robot_speed_mps: float = Field(default=2.6, ge=0.8, le=6.0)
-    belt_speed_mps: float = Field(default=2.4, ge=0.6, le=5.0)
-    arrival_interval_s: float = Field(default=14.0, ge=3.0, le=60.0)
+    robots_per_zone: int | None = Field(default=None, ge=1, le=16)
+    buffer_slots_per_zone: int | None = Field(default=None, ge=2, le=16)
+    consolidation_slots: int | None = Field(default=None, ge=8, le=120)
+    packing_stations: int | None = Field(default=None, ge=1, le=5)
+    robot_speed_mps: float | None = Field(default=None, ge=0.8, le=6.0)
+    belt_speed_mps: float | None = Field(default=None, ge=0.6, le=5.0)
+    arrival_interval_s: float | None = Field(default=None, ge=3.0, le=60.0)
     policy: str | None = Field(default=None)
     robot_rule: Literal["earliest_finish", "first_idle"] | None = Field(default=None)
     auto_orders: bool | None = Field(default=None)
@@ -272,13 +272,13 @@ async def post_command(body: SimCommand):
 @app.post("/api/config")
 async def update_config(body: ConfigUpdate):
     cfg = SimConfig(
-        robots_per_zone=body.robots_per_zone,
-        buffer_slots_per_zone=body.buffer_slots_per_zone,
-        consolidation_slots=body.consolidation_slots,
-        packing_stations=body.packing_stations,
-        robot_speed_mps=body.robot_speed_mps,
-        belt_speed_mps=body.belt_speed_mps,
-        arrival_interval_s=body.arrival_interval_s,
+        robots_per_zone=body.robots_per_zone if body.robots_per_zone is not None else runtime.cfg.robots_per_zone,
+        buffer_slots_per_zone=body.buffer_slots_per_zone if body.buffer_slots_per_zone is not None else runtime.cfg.buffer_slots_per_zone,
+        consolidation_slots=body.consolidation_slots if body.consolidation_slots is not None else runtime.cfg.consolidation_slots,
+        packing_stations=body.packing_stations if body.packing_stations is not None else runtime.cfg.packing_stations,
+        robot_speed_mps=body.robot_speed_mps if body.robot_speed_mps is not None else runtime.cfg.robot_speed_mps,
+        belt_speed_mps=body.belt_speed_mps if body.belt_speed_mps is not None else runtime.cfg.belt_speed_mps,
+        arrival_interval_s=body.arrival_interval_s if body.arrival_interval_s is not None else runtime.cfg.arrival_interval_s,
         policy=body.policy if body.policy is not None else runtime.cfg.policy,
         robot_rule=body.robot_rule if body.robot_rule is not None else runtime.cfg.robot_rule,
         auto_orders=body.auto_orders if body.auto_orders is not None else runtime.cfg.auto_orders,

@@ -41,9 +41,52 @@ Double-click **`Launch WareTwin Desktop.bat`** (or run `.\setup.ps1` in PowerShe
 
 ---
 
+## Decision Policies and Experiments
+
+WareTwin separates **hard physical warehouse mechanics** (safe belt headway, zone buffer limits, whole-order consolidation admission, process precedence, and complete-order packing) from pluggable **decision policies** (`simulator/policies/`) and look-ahead **GWO planning** (`simulator/planning/`):
+
+| Policy | Description |
+|---|---|
+| `B1` | **FIFO baseline:** dispatches queued tasks and releases ready carriers in arrival/creation order. |
+| `B2` | **Order-oriented heuristic:** prioritizes orders with the fewest remaining items ("last missing item first"), breaking ties by due time and arrival time. |
+| `B3` | **Release-only GWO:** keeps FIFO task preparation while optimizing conveyor-release priorities with the Grey Wolf Optimizer over a rolling look-ahead horizon. |
+| `P1` | **Integrated GWO:** jointly optimizes both item-preparation (task) priorities and conveyor-release priorities with rolling-horizon re-planning, state commitment, event triggers, and incumbent fallback. |
+
+All policies share the same robot assignment rule (`earliest_finish` by default, or `first_idle`), packing rule, and hard physical constraints.
+
+### Selecting a Policy
+
+- **In the Desktop 3D UI:** Use the **Policy** dropdown in the bottom control dock (`ControlDock`). Switching policies sends `POST /api/config {"policy": "..."}` (populated from `GET /api/policies`). The right-hand inspector shows the active policy and, for `B3`/`P1`, the latest GWO plan summary (`J_best`, acceptance status, and decision wall time).
+- **Via REST API:**
+  - `GET /api/policies` — list available policies and the active policy.
+  - `POST /api/config` with `{"policy": "P1"}` (and optional GWO parameters such as `gwo_population`, `gwo_iterations`, `gwo_time_budget_s`, `gwo_horizon_s`, `replan_interval_s`).
+- **In Python:** pass `SimConfig(policy="P1")` to `WarehouseSimulator`.
+
+### Running Headless Policy Comparisons
+
+Run paired common-random-numbers experiments across policies and seeds:
+
+```cmd
+.venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 B3 P1 --seeds 5 --duration-s 1800
+```
+
+For a fast smoke test (2 seeds, 600 s):
+
+```cmd
+.venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 --quick
+```
+
+Results are written to a timestamped folder under `results/compare_<YYYYmmdd_HHMMSS>/` (git-ignored) containing:
+- `runs.csv` — per-seed × per-policy simulation-time metrics and separate wall-clock decision timings.
+- `summary.csv` — per-policy means, 95% confidence intervals, paired differences vs. `B1` with 95% CIs, and Wilcoxon signed-rank p-values (when `scipy` is installed; otherwise `n/a`).
+- `config.json` — full experiment parameters and environment metadata.
+- `completion_boxplot.png` — order completion time boxplot across policies.
+
+---
+
 ## Verification Tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest simulator\test_simulator.py -v
+.\.venv\Scripts\python.exe -m pytest simulator -q
 npm --prefix frontend run build
 ```

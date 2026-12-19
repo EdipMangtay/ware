@@ -197,6 +197,7 @@ class WarehouseSimulator:
         self.next_arrival_s: float = 0.4
 
         self.record_logs: bool = True
+        self._skip_visuals: bool = False
         self.event_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.event_log_limit)
         self.decision_log: deque[dict[str, Any]] = deque(maxlen=self.cfg.decision_log_limit)
         self._trace_assignments: list[dict[str, Any]] | None = None
@@ -336,6 +337,7 @@ class WarehouseSimulator:
         cloned.next_arrival_s = self.next_arrival_s
 
         cloned.record_logs = record_logs
+        cloned._skip_visuals = False
         cloned._trace_assignments = None
         cloned._trace_reservations = None
         if record_logs:
@@ -802,7 +804,8 @@ class WarehouseSimulator:
                     to_state="CONSOLIDATION",
                 )
             else:
-                c.world_pos, c.world_yaw = self.topo.sample_belt(c.position_m)
+                if not self._skip_visuals:
+                    c.world_pos, c.world_yaw = self.topo.sample_belt(c.position_m)
 
         # 2. Release READY buffer carriers onto conveyor via active policy, respecting safe headway & admission
         ready_carriers = [c for c in self.carriers.values() if c.state == "READY"]
@@ -815,13 +818,19 @@ class WarehouseSimulator:
                 continue
             entry_m = self.topo.zone_entry_m[c.zone_id]
             # Check hard safe headway clearance around entry merge point
-            if any(abs(pos - entry_m) < headway_m for pos in active_positions):
+            blocked = False
+            for pos in active_positions:
+                if -headway_m < (pos - entry_m) < headway_m:
+                    blocked = True
+                    break
+            if blocked:
                 continue
             if not self._try_admit_order_consolidation(c.order_id):
                 continue
             c.state = "ON_BELT"
             c.position_m = entry_m
-            c.world_pos, c.world_yaw = self.topo.sample_belt(entry_m)
+            if not self._skip_visuals:
+                c.world_pos, c.world_yaw = self.topo.sample_belt(entry_m)
             active_positions.append(entry_m)
             self.items[c.item_id].location = "ON_BELT"
             self._log_event(

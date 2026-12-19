@@ -130,6 +130,25 @@ export function InspectorDrawer() {
           </div>
           <div className="wt-inv-list">
             <div className="wt-inv-row">
+              <span>Decision Policy</span>
+              <span className="wt-tag-ok">
+                {st.policy ?? 'B1'} · {st.robot_rule ?? 'earliest_finish'}
+              </span>
+            </div>
+            {(st.policy === 'B3' || st.policy === 'P1' || st.planner) && (
+              <div className="wt-inv-row">
+                <span>GWO Planner</span>
+                {st.planner ? (
+                  <span className={st.planner.accepted ? 'wt-tag-ok' : 'wt-tag-warn'}>
+                    J={st.planner.J_best !== null ? `${st.planner.J_best.toFixed(1)}s` : '—'} ·{' '}
+                    {st.planner.accepted ? 'accepted' : 'kept'} · {st.planner.wall_ms.toFixed(0)}ms
+                  </span>
+                ) : (
+                  <span className="wt-tag-warn">Waiting for first plan…</span>
+                )}
+              </div>
+            )}
+            <div className="wt-inv-row">
               <span>Ortak Konveyör ({st.config.belt_length_m}m)</span>
               <span className={st.belt.stopped ? 'wt-tag-err' : 'wt-tag-ok'}>
                 {st.belt.stopped ? 'DURDURULDU' : `${st.config.belt_speed_mps} m/s · Aktif`}

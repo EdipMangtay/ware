@@ -1,4 +1,4 @@
-import type { HardwareTelemetry, SessionFrame } from '../types/simulation';
+import type { HardwareTelemetry, PoliciesResponse, SessionFrame } from '../types/simulation';
 
 function getApiBase(): string {
   if (typeof window !== 'undefined' && window.waretwinDesktop?.apiBaseUrl) {
@@ -32,6 +32,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export const desktopApi = {
   health: () => req<{ status: string }>('/api/health'),
   hardware: () => req<HardwareTelemetry>('/api/hardware'),
+  getPolicies: () => req<PoliciesResponse>('/api/policies'),
   getState: () => req<SessionFrame>('/api/state'),
   sendCommand: (body: Record<string, unknown>) =>
     req<SessionFrame>('/api/commands', {

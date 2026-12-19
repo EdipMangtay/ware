@@ -205,9 +205,28 @@ def build_schedule(
         )
 
     clone = sim.clone(record_logs=False)
+    clone._skip_visuals = True
     clone.cfg.auto_orders = False
     clone.cfg.tick_s = lookahead_tick_s
     clone.policy = SequencePolicy(prep_priority, release_priority)
+
+    # Prune already-completed orders, DONE tasks, and CONSUMED carriers from the look-ahead
+    # clone so per-tick scans stay O(|O_t|) instead of growing with total run length.
+    open_id_set = set(open_arrivals.keys())
+    active_robot_tasks = {r.task_id for r in clone.robots.values() if r.task_id is not None}
+    clone.orders = {oid: o for oid, o in clone.orders.items() if oid in open_id_set}
+    clone.items = {iid: it for iid, it in clone.items.items() if it.order_id in open_id_set}
+    clone.tasks = {
+        tid: t
+        for tid, t in clone.tasks.items()
+        if (t.order_id in open_id_set and t.status != "DONE") or tid in active_robot_tasks
+    }
+    clone.carriers = {
+        cid: c
+        for cid, c in clone.carriers.items()
+        if c.order_id in open_id_set and c.state != "CONSUMED"
+    }
+    clone.packages = []
 
     assignments: list[dict[str, Any]] = []
     reservations: list[dict[str, Any]] = []
