@@ -68,6 +68,7 @@ export function ControlDock({
     robot_speed_mps: cfg?.robot_speed_mps ?? 2.6,
     belt_speed_mps: cfg?.belt_speed_mps ?? 2.4,
     arrival_interval_s: cfg?.arrival_interval_s ?? 14,
+    disruption_scenario: (cfg?.disruption_scenario === 'standard' ? 'standard' : 'none') as 'none' | 'standard',
   });
 
   const togglePopover = (p: 'disrupt' | 'config' | 'bookmarks') =>
@@ -238,6 +239,21 @@ export function ControlDock({
                   value={cfgDraft.belt_speed_mps}
                   onChange={(e) => setCfgDraft({ ...cfgDraft, belt_speed_mps: Number(e.target.value) })}
                 />
+              </div>
+              <div>
+                <label>Disruption Scenario</label>
+                <select
+                  value={cfgDraft.disruption_scenario}
+                  onChange={(e) =>
+                    setCfgDraft({
+                      ...cfgDraft,
+                      disruption_scenario: e.target.value as 'none' | 'standard',
+                    })
+                  }
+                >
+                  <option value="none">None</option>
+                  <option value="standard">Standard (H3)</option>
+                </select>
               </div>
             </div>
             <button

@@ -8,6 +8,7 @@ from policies.planned import (
     B3ReleaseGwoPolicy,
     P1GuardedGwoPolicy,
     P1IntegratedGwoPolicy,
+    P1RepairGwoPolicy,
     PlannedGwoPolicy,
 )
 from policies.registry import POLICIES, make_policy
@@ -21,6 +22,7 @@ __all__ = [
     "OrderOrientedPolicy",
     "P1GuardedGwoPolicy",
     "P1IntegratedGwoPolicy",
+    "P1RepairGwoPolicy",
     "POLICIES",
     "PlannedGwoPolicy",
     "SequencePolicy",

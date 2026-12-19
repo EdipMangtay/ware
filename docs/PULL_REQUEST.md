@@ -19,12 +19,17 @@
    Implemented standard GWO (Mirjalili et al., 2014) with random-key decoding (Komaki & Kayvanfar, 2015) in `simulator/planning/gwo.py`, plus `PlannedGwoPolicy`, `B3` (release-only GWO), and `P1` (integrated GWO) in `simulator/policies/planned.py` with state commitment, periodic/new-orders/disruption triggers, incumbent fallback, and `"plan"` decision logs. Added non-blocking `asyncio.to_thread` background planning in `SimRuntime` and tests in `simulator/test_gwo.py`.
 6. **Task 5 (`777d7be`) — `Task 5: experiment runner, metrics/stats, UI policy selector, and docs`**  
    Added `simulator/experiments/metrics.py` and `simulator/experiments/run_compare.py` (paired CRN runner outputting `runs.csv`, `summary.csv`, `config.json`, `completion_boxplot.png`), `simulator/test_experiments.py`, minimal UI policy dropdown (`ControlDock.tsx`) and active policy / GWO planner display (`InspectorDrawer.tsx`), and updated `README.md` and `docs/IMPLEMENTATION_STATUS.md`.
-7. **Task 6 (this commit) — `Task 6: reproducible budgets, paired loads, starvation guard, final 30-seed results`**  
+7. **Task 6 (`0b35e00`) — `Task 6: reproducible budgets, paired loads, starvation guard, final 30-seed results`**  
    Addressed PR #1 review findings:
    - Added deterministic equal-budget GWO stopping (`SimConfig.gwo_budget_mode="iterations"|"wall"`, `gwo_max_evaluations`, and `gwo_max_orders_in_plan=40`); real-time UI keeps `"wall"`, `run_compare.py` defaults to `"iterations"`.
    - Raised `run_compare.py` default `--max-open-orders` to `500`, added load presets (`--loads calm high extreme`: 25 s / 20 s / 8 s), added per-seed exact order-stream CRN pairing verification (`crn_paired` column + stderr warning on mismatch), and added multiprocessing (`--jobs N`, default `CPU count - 1`) verified bit-for-bit identical to `--jobs 1`.
    - Added shared starvation guard (`SimConfig.starvation_guard_s`, `apply_starvation_guard()` in `policies/base.py`) used uniformly by every policy including `SequencePolicy` inside `build_schedule`, plus registered `B2g` and `P1g` (`300 s` default guard).
    - Ran the full 30-seed × 3-load × 6-policy (540-run) paired comparison with exact Wilcoxon signed-rank p-values and archived summary outputs in `docs/results/final_20261219/`.
+8. **Task 7 (branch `feature/h3-repair`) — `Task 7: H3 repair variant, disruption scenarios, recovery metrics and results`**  
+   - Implemented `P1r` (`P1RepairGwoPolicy`, registered as `"P1r"`): identical to `P1` except disruptions never trigger GWO; instead runs `repair_plan()` shifting unavailable tasks/carriers behind available ones (preserving relative order), logs `"repair"` decisions, and suspends GWO during active disruption + `replan_interval_s` recovery.
+   - Added CRN `SimConfig.disruption_scenario = None | "standard"` (`disruption_rng = Random(seed * 104729 + 7)` injecting `t=600s` 90 s `BELT_STOP`, `t=900s` 2 random robots in 1 zone failed for 120 s, `t=1200s` 1 random packing station failed for 120 s) and `--disruptions` + per-seed disruption pairing verification in `run_compare.py`.
+   - Fixed `_zone_local_claims` in `engine.py` to count `FAILED` robots still holding an active `task_id` (preventing buffer-cap overruns on robot recovery) and suppressed future uninjected scenario disruptions on look-ahead clones in `build_schedule`.
+   - Added H3 metrics (`affected_mean_completion_s`, `affected_late_rate`, `recovery_time_s`, `accumulated_delay_s`, `plan_changes`, `all_orders_mean_s`) and `p1_vs_p1r.csv`, UI disruption scenario option in `ControlDock.tsx`, 5 tests in `simulator/test_h3.py`, and ran the 30-seed H3 experiment archived in `docs/results/h3_20261219/`.
 
 ---
 
@@ -83,6 +88,46 @@
 
 ---
 
+## H3 Results: State-Preserving Re-Planning (`P1`) vs. Simple Repair (`P1r`) Under Disruptions
+
+**Hypothesis H3:** *"Re-planning that preserves the physical state after a disruption limits delay accumulation better than a simple repair that only shifts invalid reservations to the earliest available time."*
+
+**Command:**
+```cmd
+.venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 P1 P1r --loads high --disruptions standard --seeds 30 --duration-s 1800 --gwo-budget-mode iterations --gwo-iterations 4 --gwo-population 10
+```
+**Settings:** 30 paired seeds (`2026..2055`), `high` load (`arrival_interval_s = 20 s`), `disruption_scenario = standard` (`t=600 s` 90 s belt stop; `t=900 s` 2 random robots in 1 random zone failed for 120 s; `t=1200 s` 1 random packing station failed for 120 s), `duration_s = 1800 s`, `warmup_s = 120 s`, `max_open_orders = 500`, `gwo_budget_mode = iterations`, `gwo_iterations = 4`, `gwo_population = 10` (total wall `295.4 s`, `jobs = 31`).  
+**Pairing verification:** `CRN paired: OK | Disruptions paired: OK` across all 30 seeds (`P1r` executed exactly `6` repairs per seed: start & end of all 3 disruption episodes).  
+**Archived artifacts:** `docs/results/h3_20261219/` (`config.json`, `summary_all.csv`, `high/summary.csv`, `high/p1_vs_p1r.csv`, `high/runs.csv`, `high/completion_boxplot.png`).
+
+### All Policies on `high` Load with Standard Disruptions (30 seeds)
+
+| Policy | Mean Comp (s) | All-Orders Mean (s) | Affected Mean (s) | Affected Late | Accum. Delay (s) | Recovery (s) | P95 (s) | Open @ End (Age s) | Thrpt (/h) | Evals / Repairs |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `B1` | 374.04 ± 19.80 | 338.61 ± 16.08 | 396.75 ± 26.22 | 0.600 | 3157.0 ± 743.1 | 56.95 ± 10.30 | 539.3 | 21.40 (235.3) | 134.14 | 0 / 0 |
+| `B2` | 340.77 ± 12.34 | 331.78 ± 14.40 | 335.17 ± 11.76 | 0.303 | 3222.5 ± 571.6 | 48.73 ± 5.85 | 619.8 | 21.07 (296.8) | 134.86 | 0 / 0 |
+| `P1` | 350.21 ± 15.16 | **327.50 ± 13.46** | 353.97 ± 17.40 | 0.386 | **2858.1 ± 531.7** | **48.57 ± 5.98** | 574.5 | **19.93** (253.2) | **137.29** | 3050 / 0 |
+| `P1r` | 355.28 ± 16.15 | 330.49 ± 14.10 | 362.86 ± 18.81 | 0.449 | 2902.7 ± 565.8 | 55.31 ± 9.10 | 568.9 | 20.13 (250.3) | 136.86 | 2350 / 6 |
+
+### Paired H3 Difference (`P1 - P1r`, 30 seeds)
+
+| Metric | `P1` | `P1r` | Paired Diff (`P1 - P1r`) | 95% CI | Wilcoxon p |
+|---|---:|---:|---:|---:|---:|
+| `affected_mean_completion_s` | 353.968 ± 17.400 | 362.857 ± 18.810 | **-8.889 ± 6.228** | `[-15.117, -2.662]` | **0.002766** |
+| `accumulated_delay_s` | 2858.067 ± 531.697 | 2902.733 ± 565.770 | -44.667 ± 93.366 | `[-138.033, +48.700]` | 0.612006 |
+| `recovery_time_s` | 48.573 ± 5.984 | 55.307 ± 9.095 | -6.733 ± 6.914 | `[-13.648, +0.181]` | **0.041327** |
+| `mean_completion_s` | 350.207 ± 15.157 | 355.275 ± 16.153 | **-5.068 ± 4.000** | `[-9.069, -1.068]` | **0.006195** |
+| `all_orders_mean_s` | 327.503 ± 13.459 | 330.488 ± 14.104 | **-2.984 ± 1.559** | `[-4.543, -1.426]` | **0.000380** |
+| `affected_late_rate` | 0.386 ± 0.069 | 0.449 ± 0.072 | **-0.064 ± 0.028** | `[-0.091, -0.036]` | **0.000176** |
+| `plan_changes` | 933.500 ± 265.231 | 720.800 ± 200.141 | +212.700 ± 76.874 | `[+135.826, +289.574]` | 0.000002 |
+
+### Honest Assessment of H3: **Partly Supported**
+
+- **Supported:** State-preserving re-planning (`P1`) yields statistically significant improvements over simple repair (`P1r`) on `affected_mean_completion_s` (`-8.89 ± 6.23 s`, `p = 0.0028`), `affected_late_rate` (`-6.4 pp`, `p = 0.00018`), overall `mean_completion_s` (`-5.07 ± 4.00 s`, `p = 0.0062`), `all_orders_mean_s` (`-2.98 ± 1.56 s`, `p = 0.00038`), and `recovery_time_s` under the Wilcoxon signed-rank test (`-6.73 s`, `p = 0.041`, though its 95% t-CI narrowly crosses zero at `+0.18 s`). Moreover, `P1` achieves the best `all_orders_mean_s` (`327.50 s`), lowest `accumulated_delay_s` (`2858.1 s`), lowest `open_at_end` (`19.93`), and highest throughput (`137.29 /h`) of all four policies — beating `B2` once starving open orders are accounted for (`B2` leaves open orders at `296.8 s` mean age vs `253.2 s` for `P1`, inflating `B2`'s `accumulated_delay_s` to `3222.5 s`).
+- **Not supported / caveats:** On `accumulated_delay_s` specifically, the paired difference `P1 - P1r = -44.7 ± 93.4 s` is **not statistically significant** (`p = 0.612`, CI spans 0) due to high seed-to-seed variance in extreme late tails. In addition, `P1` pays for its improvement with higher schedule churn (`+212.7` plan changes) and `+700` additional GWO evaluations per run (`3050` vs `2350`), and `B2` remains faster on completed-order mean (`340.77 s`) and `affected_mean_completion_s` (`335.17 s`) at zero search cost.
+
+---
+
 ### Preliminary, Not Paired (Task 5 Capped 5-Seed Run — Kept for Reference Only)
 
 > **Note:** This earlier 5-seed run (`results/compare_20261219_160945`) used the legacy `max_open_orders = 18` cap and wall-time GWO stopping (`1.5 s`), so order arrivals were throttled differently across policies (not strictly CRN-paired) and GWO evaluation counts varied with CPU speed. Do not use it for hypothesis testing; use the 30-seed paired tables above.
@@ -117,7 +162,9 @@ P1       342.090±49.861  -16.224±5.414    638.848    17.400    141.858     0.3
 | Metrics & statistics (`metrics.py`, CI95, paired diff vs B1, Wilcoxon p, boxplots, `summary_all.csv`) | Done | `simulator/experiments/metrics.py`, `simulator/experiments/run_compare.py` | `simulator/test_experiments.py` |
 | UI policy selector + planner summary | Done | `frontend/src/components/ControlDock.tsx`, `frontend/src/components/InspectorDrawer.tsx`, `frontend/src/state/studioStore.ts`, `frontend/src/services/desktopApi.ts`, `frontend/src/types/simulation.ts` | `npm run build` (`tsc --noEmit && vite build`) |
 | B4 integrated local search | Not started | — | — |
-| H3 disruption repair variant | Not started | — | — |
+| H3 disruption repair variant (`P1r`) | Done | `simulator/policies/planned.py`, `simulator/policies/registry.py`, `simulator/engine.py` | `simulator/test_h3.py`, `simulator/test_gwo.py` |
+| CRN disruption scenarios (`disruption_scenario="standard"`, `--disruptions`) | Done | `simulator/engine.py`, `simulator/server.py`, `simulator/experiments/run_compare.py`, `frontend/src/components/ControlDock.tsx` | `simulator/test_h3.py` |
+| H3 disruption recovery & delay metrics (`affected_*`, `recovery_time_s`, `accumulated_delay_s`, `plan_changes`, `p1_vs_p1r.csv`) | Done | `simulator/experiments/metrics.py`, `simulator/experiments/run_compare.py` | `simulator/test_h3.py` |
 | Order-tracking and decision-review screens | Not started | — | — |
 
 ---
@@ -140,6 +187,11 @@ P1       342.090±49.861  -16.224±5.414    638.848    17.400    141.858     0.3
 | 2026-12-19 | Task 6 | Added `SimConfig.gwo_max_orders_in_plan = 40` so GWO builds random-key vectors only over the oldest 40 open orders (appending newer open orders in FIFO order), while `build_schedule` still evaluates `J(X, t)` over all open orders `O_t`. | Keeps extreme-load (arrival interval 8 s) GWO search tractable and well-conditioned while scoring all candidates at instant `t` on the exact same open-order set `O_t`. |
 | 2026-12-19 | Task 6 | Implemented `apply_starvation_guard()` in `policies/base.py` using `age >= starvation_guard_s` (oldest order first) and propagated `B2g`/`P1g` default `300.0 s` guard onto `SimConfig.starvation_guard_s` inside `WarehouseSimulator.__init__`. | Guarantees identical guard behaviour across live execution, `clone()`, and `SequencePolicy` inside `build_schedule`, preserving exact prediction == execution parity. |
 | 2026-12-19 | Task 6 | Installed `scipy` in `.venv` for exact Wilcoxon signed-rank p-values in the 30-seed comparison while keeping `run_compare.py`'s graceful `"n/a"` fallback when `scipy` is absent, and updated `test_gwo.py` policy-set assertion to expect all 6 registered policies (`B1`, `B2`, `B2g`, `B3`, `P1`, `P1g`). | Produces real statistical significance p-values in the 30-seed final report without breaking environments without `scipy`, and keeps the registry test strict rather than weakening it. |
+| 2026-12-19 | Task 6 | Anchored `results/` and `exports/` in `.gitignore` to `/results/` and `/exports/`. | Unanchored `results/` was also ignoring `docs/results/final_20261219/`; anchoring keeps root `results/` ignored while allowing archived final comparison summaries under `docs/results/` to be committed cleanly. |
+| 2026-12-19 | Task 7 | Suppressed future uninjected scenario disruptions on look-ahead clones inside `build_schedule` (`clone._next_disruption_idx = len(clone.disruption_schedule)`) while preserving all already-active disruption states (`belt_stopped_until_s`, `failed_until_s`). | Prevents look-ahead GWO from peeking into future disruptions before they occur, matching real-time online planning causality (same principle as `auto_orders=False` on look-ahead clones). |
+| 2026-12-19 | Task 7 | For `accumulated_delay_s` on affected orders still open at `sim.time_s`, substituted effective completion time `arrival_s + age = sim.time_s`, contributing `max(0, sim.time_s - due_s)` (parallel to `all_orders_mean_s` using `sim.time_s - arrival_s`), and grouped simultaneous same-kind injections (e.g. 2 robots failing at `t = 900 s`) into one disruption episode for `recovery_time_s`. | Avoids penalizing non-late open orders arriving near horizon end as "delayed" while keeping tardiness accumulation continuous and preventing double-counting simultaneous robot failures in recovery-time averages. |
+| 2026-12-19 | Task 7 | Updated `test_gwo.py` exact policy-set assertion to include `P1r` (`7` policies total) and added `disruption_scenario` (`none`/`standard`) to `ControlDock`'s existing 2-column config popover without restructuring the UI. | Keeps registry test strict and exposes the H3 disruption scenario cleanly in the UI. |
+| 2026-12-19 | Task 7 | Included `FAILED` robots that still hold an assigned/picked `task_id` in `WarehouseSimulator._zone_local_claims()` (and added a graceful infeasible fallback in `run_gwo` instead of `assert best_plan is not None`). | Previously, failing active robots dropped `_zone_local_claims` below the buffer cap so extra tasks were dispatched, causing claims to exceed `buffer_slots_per_zone` upon recovery (`7 > 6` on seed 2026 at `t=1020 s`); counting failed robots with active tasks matches `PROJECT_BRIEF.md` §2 (`claims = assigned/picked tasks + READY carriers`) and keeps all disruption-free regression runs bit-for-bit identical. |
 
 ---
 
@@ -148,8 +200,8 @@ P1       342.090±49.861  -16.224±5.414    638.848    17.400    141.858     0.3
 ### Python Test Suite (`pytest`)
 ```text
 $ .\.venv\Scripts\python.exe -m pytest simulator -q
-....................................                                     [100%]
-36 passed, 1 warning
+.........................................                                [100%]
+41 passed, 1 warning
 ```
 
 ### Frontend Type-Check & Production Build
@@ -189,5 +241,4 @@ $ cd frontend && npm run build
 ## Not Done Yet (Planned for Next Milestone)
 
 - **B4 integrated local search** baseline policy (for Hypothesis H2).
-- **H3 disruption repair variant** (simple reservation-shift repair baseline for Hypothesis H3).
 - **Order-tracking and decision-review UI screens** (dedicated inspection views for full order timelines and planner decision history).

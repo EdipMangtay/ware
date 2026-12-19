@@ -243,8 +243,17 @@ def run_gwo(
         return fit
 
     # Always evaluate deterministic seeds first so a feasible solution is guaranteed
+    fallback_plan: PlanResult | None = None
+    fallback_keys: list[float] = []
+    fallback_prep: list[str] = []
+    fallback_rel: list[str] = []
     for label, x_seed in seed_wolves:
         plan, prep, rel = evaluate_keys(x_seed)
+        if fallback_plan is None:
+            fallback_plan = plan
+            fallback_keys = list(x_seed)
+            fallback_prep = list(prep)
+            fallback_rel = list(rel)
         fit = record_candidate(x_seed, plan, prep, rel)
         seed_J[label] = fit
         population.append(x_seed)
@@ -331,7 +340,13 @@ def run_gwo(
         if iter_updated:
             completed_iterations += 1
 
-    assert best_plan is not None
+    if best_plan is None:
+        assert fallback_plan is not None
+        best_plan = fallback_plan
+        best_keys = fallback_keys
+        best_J = math.inf
+        best_prep = fallback_prep
+        best_release = fallback_rel
     wall_ms = (perf_counter() - t0) * 1000.0
     return GwoResult(
         best_plan=best_plan,

@@ -53,6 +53,7 @@ WareTwin separates **hard physical warehouse mechanics** (safe belt headway, zon
 | `B3` | **Release-only GWO:** keeps FIFO task preparation while optimizing conveyor-release priorities with the Grey Wolf Optimizer over a rolling look-ahead horizon. |
 | `P1` | **Integrated GWO:** jointly optimizes both item-preparation (task) priorities and conveyor-release priorities with rolling-horizon re-planning, state commitment, event triggers, and incumbent fallback. |
 | `P1g` | **Starvation-guarded P1:** `P1` with a `300 s` starvation guard applied consistently in both live execution and the look-ahead schedule builder. |
+| `P1r` | **H3 repair baseline:** identical to `P1` except disruptions never trigger GWO; instead runs an incumbent repair step that shifts unavailable tasks/carriers behind available ones and suspends periodic GWO during disruption and `replan_interval_s` recovery. |
 
 All policies share the same robot assignment rule (`earliest_finish` by default, or `first_idle`), packing rule, shared starvation-guard helper (`SimConfig.starvation_guard_s`), and hard physical constraints.
 
@@ -83,6 +84,7 @@ Key CLI flags:
 - `--gwo-max-orders-in-plan N` (default `40` oldest open orders in GWO vector; rest FIFO)
 - `--max-open-orders N` (default `500` so arrivals are unthrottled and paired across policies)
 - `--starvation-guard-s S` (optional explicit override in seconds)
+- `--disruptions {none,standard}` (default `none`; `standard` injects paired CRN disruptions per seed: `t=600 s` 90 s belt stop, `t=900 s` 2 random robots in 1 zone failed for 120 s, `t=1200 s` 1 packing station failed for 120 s)
 - `--jobs N` (multiprocessing workers, default `CPU count - 1`; `--jobs 1` runs sequentially with identical metrics)
 - `--quick` (smoke-test mode: 2 seeds, 600 s)
 

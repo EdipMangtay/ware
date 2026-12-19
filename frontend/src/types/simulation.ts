@@ -26,6 +26,7 @@ export interface SimConfigState {
   policy?: string;
   robot_rule?: string;
   max_open_orders?: number;
+  disruption_scenario?: string | null;
 }
 
 export interface PlannerSummary {
