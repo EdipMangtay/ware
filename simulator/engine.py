@@ -53,6 +53,11 @@ class SimConfig:
     auto_orders: bool = True
     initial_orders: bool = True
     max_open_orders: int = 18
+    gwo_population: int = 10
+    gwo_iterations: int = 12
+    gwo_time_budget_s: float = 1.5
+    gwo_horizon_s: float = 120.0
+    replan_interval_s: float = 30.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -76,6 +81,11 @@ class SimConfig:
             "auto_orders": self.auto_orders,
             "initial_orders": self.initial_orders,
             "max_open_orders": self.max_open_orders,
+            "gwo_population": self.gwo_population,
+            "gwo_iterations": self.gwo_iterations,
+            "gwo_time_budget_s": self.gwo_time_budget_s,
+            "gwo_horizon_s": self.gwo_horizon_s,
+            "replan_interval_s": self.replan_interval_s,
         }
 
 
@@ -166,7 +176,17 @@ class WarehouseSimulator:
             raise ValueError(f"Unknown robot_rule '{self.cfg.robot_rule}'. Allowed: {allowed}")
         if self.cfg.max_open_orders < 1 or self.cfg.max_open_orders > 500:
             raise ValueError(f"max_open_orders must be between 1 and 500, got {self.cfg.max_open_orders}")
-        self.policy: DecisionPolicy = make_policy(self.cfg.policy)
+        if self.cfg.policy in ("B3", "P1"):
+            self.policy: DecisionPolicy = make_policy(
+                self.cfg.policy,
+                replan_interval_s=self.cfg.replan_interval_s,
+                population=self.cfg.gwo_population,
+                iterations=self.cfg.gwo_iterations,
+                time_budget_s=self.cfg.gwo_time_budget_s,
+                horizon_s=self.cfg.gwo_horizon_s,
+            )
+        else:
+            self.policy = make_policy(self.cfg.policy)
         self.order_rng: random.Random = random.Random(self.cfg.seed)
         self.rng: random.Random = self.order_rng
         self.planner_rng: random.Random = random.Random(self.cfg.seed * 7919 + 1)
@@ -1009,6 +1029,7 @@ class WarehouseSimulator:
             "tick_s": self.cfg.tick_s,
             "policy": self.cfg.policy,
             "robot_rule": self.cfg.robot_rule,
+            "planner": getattr(self.policy, "last_plan_summary", None),
             "config": cfg_dict,
             "belt": {
                 "stopped": self.belt_stopped,

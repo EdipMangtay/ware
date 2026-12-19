@@ -6,10 +6,13 @@ from typing import Any
 from policies.base import DecisionPolicy
 from policies.fifo import FifoPolicy
 from policies.order_oriented import OrderOrientedPolicy
+from policies.planned import B3ReleaseGwoPolicy, P1IntegratedGwoPolicy
 
 POLICIES: dict[str, type[DecisionPolicy]] = {
     "B1": FifoPolicy,
     "B2": OrderOrientedPolicy,
+    "B3": B3ReleaseGwoPolicy,
+    "P1": P1IntegratedGwoPolicy,
 }
 
 

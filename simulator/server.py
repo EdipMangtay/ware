@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import copy
 import os
 from pathlib import Path
 import sys
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from engine import SimConfig, WarehouseSimulator
 from hardware import HardwareMonitor
-from policies import POLICIES
+from policies import POLICIES, PlannedGwoPolicy
 from topology import WarehouseTopology
 
 
@@ -39,6 +40,11 @@ class ConfigUpdate(BaseModel):
     auto_orders: bool | None = Field(default=None)
     initial_orders: bool | None = Field(default=None)
     max_open_orders: int | None = Field(default=None, ge=1, le=500)
+    gwo_population: int | None = Field(default=None, ge=4, le=100)
+    gwo_iterations: int | None = Field(default=None, ge=1, le=200)
+    gwo_time_budget_s: float | None = Field(default=None, ge=0.05, le=30.0)
+    gwo_horizon_s: float | None = Field(default=None, ge=20.0, le=600.0)
+    replan_interval_s: float | None = Field(default=None, ge=2.0, le=300.0)
 
     @field_validator("policy")
     @classmethod
@@ -60,10 +66,22 @@ class SimCommand(BaseModel):
 
 
 class SimRuntime:
+    """Real-time simulation loop serving REST and WebSocket clients.
+
+    Non-blocking GWO planning: when a rolling-horizon GWO policy (B3/P1) is active,
+    ``defer_planning = True`` prevents ``on_tick()`` from stalling the 20 ms asyncio
+    loop. Instead, ``SimRuntime`` clones the simulator state, runs GWO off-thread via
+    ``asyncio.to_thread``, and applies the resulting plan under ``self.lock`` if the
+    runtime epoch has not reset in the meantime. Headless simulations (tests and
+    experiments) keep ``defer_planning = False`` for synchronous, deterministic runs.
+    """
+
     def __init__(self) -> None:
         self.topo = WarehouseTopology()
         self.cfg = SimConfig()
-        self.sim = WarehouseSimulator(self.topo, self.cfg)
+        self._sim_epoch = 0
+        self._plan_task: asyncio.Task | None = None
+        self.sim = self._build_sim(self.cfg)
         self.paused = False
         self.speed = 1.0
         self.revision = 0
@@ -71,6 +89,55 @@ class SimRuntime:
         self._task: asyncio.Task | None = None
         # Warm-start 12 seconds so robots & carriers are already active on launch
         self.sim.step(60)
+
+    def _build_sim(self, cfg: SimConfig) -> WarehouseSimulator:
+        sim = WarehouseSimulator(self.topo, cfg)
+        if isinstance(sim.policy, PlannedGwoPolicy):
+            sim.policy.defer_planning = True
+        return sim
+
+    def _cancel_plan_task(self) -> None:
+        if self._plan_task and not self._plan_task.done():
+            self._plan_task.cancel()
+        self._plan_task = None
+
+    def _maybe_schedule_plan(self) -> None:
+        """If active policy is a GWO planner and a replan is due, launch worker off-thread."""
+        if not isinstance(self.sim.policy, PlannedGwoPolicy):
+            return
+        if self._plan_task is not None and not self._plan_task.done():
+            return
+        trigger = self.sim.policy.replan_trigger(self.sim, self.sim.time_s)
+        if trigger is None:
+            return
+        snap_sim = self.sim.clone(record_logs=False)
+        policy_copy = copy.deepcopy(self.sim.policy)
+        policy_copy.defer_planning = False
+        epoch = self._sim_epoch
+        self._plan_task = asyncio.create_task(
+            self._run_background_plan(snap_sim, policy_copy, trigger, epoch)
+        )
+
+    async def _run_background_plan(
+        self,
+        snap_sim: WarehouseSimulator,
+        policy_copy: PlannedGwoPolicy,
+        trigger: str,
+        epoch: int,
+    ) -> None:
+        try:
+            gwo_res = await asyncio.to_thread(policy_copy.compute_plan, snap_sim)
+            async with self.lock:
+                if epoch != self._sim_epoch:
+                    return
+                if isinstance(self.sim.policy, PlannedGwoPolicy):
+                    self.sim.policy.apply_plan(self.sim, gwo_res, trigger)
+                    self.revision += 1
+        except asyncio.CancelledError:
+            return
+        finally:
+            if self._plan_task is asyncio.current_task():
+                self._plan_task = None
 
     def frame(self) -> dict[str, Any]:
         return {
@@ -84,6 +151,7 @@ class SimRuntime:
         self._task = asyncio.create_task(self._loop())
 
     async def stop(self) -> None:
+        self._cancel_plan_task()
         if self._task:
             self._task.cancel()
             try:
@@ -108,12 +176,15 @@ class SimRuntime:
                     self.sim.step(n)
                     acc -= n * step_dt
                     self.revision += 1
+                self._maybe_schedule_plan()
 
     async def reset(self, new_cfg: SimConfig | None = None) -> dict[str, Any]:
         async with self.lock:
+            self._cancel_plan_task()
+            self._sim_epoch += 1
             if new_cfg is not None:
                 self.cfg = new_cfg
-            self.sim = WarehouseSimulator(self.topo, self.cfg)
+            self.sim = self._build_sim(self.cfg)
             self.sim.step(40)
             self.revision += 1
             return self.frame()
@@ -128,8 +199,11 @@ class SimRuntime:
             elif cmd.action == "STEP":
                 self.paused = True
                 self.sim.step(cmd.ticks)
+                self._maybe_schedule_plan()
             elif cmd.action == "RESET":
-                self.sim = WarehouseSimulator(self.topo, self.cfg)
+                self._cancel_plan_task()
+                self._sim_epoch += 1
+                self.sim = self._build_sim(self.cfg)
                 self.sim.step(40)
             elif cmd.action == "INJECT":
                 if not cmd.kind:
@@ -210,6 +284,11 @@ async def update_config(body: ConfigUpdate):
         auto_orders=body.auto_orders if body.auto_orders is not None else runtime.cfg.auto_orders,
         initial_orders=body.initial_orders if body.initial_orders is not None else runtime.cfg.initial_orders,
         max_open_orders=body.max_open_orders if body.max_open_orders is not None else runtime.cfg.max_open_orders,
+        gwo_population=body.gwo_population if body.gwo_population is not None else runtime.cfg.gwo_population,
+        gwo_iterations=body.gwo_iterations if body.gwo_iterations is not None else runtime.cfg.gwo_iterations,
+        gwo_time_budget_s=body.gwo_time_budget_s if body.gwo_time_budget_s is not None else runtime.cfg.gwo_time_budget_s,
+        gwo_horizon_s=body.gwo_horizon_s if body.gwo_horizon_s is not None else runtime.cfg.gwo_horizon_s,
+        replan_interval_s=body.replan_interval_s if body.replan_interval_s is not None else runtime.cfg.replan_interval_s,
         seed=runtime.cfg.seed,
         event_log_limit=runtime.cfg.event_log_limit,
         decision_log_limit=runtime.cfg.decision_log_limit,
