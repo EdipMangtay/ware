@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from policies.base import DecisionPolicy
+from policies.base import DecisionPolicy, apply_starvation_guard
 
 if TYPE_CHECKING:
     from engine import SimCarrier, SimTask, WarehouseSimulator
@@ -32,7 +32,7 @@ class OrderOrientedPolicy(DecisionPolicy):
         zone_id: str,
         queued_tasks: list[SimTask],
     ) -> list[SimTask]:
-        return sorted(
+        ordered = sorted(
             queued_tasks,
             key=lambda t: (
                 _remaining_items(sim, t.order_id),
@@ -41,13 +41,16 @@ class OrderOrientedPolicy(DecisionPolicy):
                 t.id,
             ),
         )
+        return apply_starvation_guard(
+            sim, ordered, guard_s=self.effective_starvation_guard_s(sim)
+        )
 
     def prioritize_releases(
         self,
         sim: WarehouseSimulator,
         ready_carriers: list[SimCarrier],
     ) -> list[SimCarrier]:
-        return sorted(
+        ordered = sorted(
             ready_carriers,
             key=lambda c: (
                 _remaining_items(sim, c.order_id),
@@ -56,3 +59,13 @@ class OrderOrientedPolicy(DecisionPolicy):
                 c.id,
             ),
         )
+        return apply_starvation_guard(
+            sim, ordered, guard_s=self.effective_starvation_guard_s(sim)
+        )
+
+
+class B2GuardedPolicy(OrderOrientedPolicy):
+    """B2g: Order-oriented policy with a 300 s starvation guard by default."""
+
+    name: str = "B2g"
+    default_starvation_guard_s: float | None = 300.0

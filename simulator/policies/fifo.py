@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from policies.base import DecisionPolicy
+from policies.base import DecisionPolicy, apply_starvation_guard
 
 if TYPE_CHECKING:
     from engine import SimCarrier, SimTask, WarehouseSimulator
@@ -20,11 +20,15 @@ class FifoPolicy(DecisionPolicy):
         zone_id: str,
         queued_tasks: list[SimTask],
     ) -> list[SimTask]:
-        return list(queued_tasks)
+        return apply_starvation_guard(
+            sim, list(queued_tasks), guard_s=self.effective_starvation_guard_s(sim)
+        )
 
     def prioritize_releases(
         self,
         sim: WarehouseSimulator,
         ready_carriers: list[SimCarrier],
     ) -> list[SimCarrier]:
-        return list(ready_carriers)
+        return apply_starvation_guard(
+            sim, list(ready_carriers), guard_s=self.effective_starvation_guard_s(sim)
+        )

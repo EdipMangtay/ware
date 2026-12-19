@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from policies.base import DecisionPolicy
+from policies.base import DecisionPolicy, apply_starvation_guard
 
 if TYPE_CHECKING:
     from engine import SimCarrier, SimTask, WarehouseSimulator
@@ -29,11 +29,13 @@ class SequencePolicy(DecisionPolicy):
         queued_tasks: list[SimTask],
     ) -> list[SimTask]:
         if not self._prep_rank or len(queued_tasks) <= 1:
-            return list(queued_tasks)
-        rank = self._prep_rank
-        default = self._prep_default
-        # Python's Timsort is stable, so tasks absent from prep_priority preserve creation order
-        return sorted(queued_tasks, key=lambda t: rank.get(t.id, default))
+            ordered = list(queued_tasks)
+        else:
+            rank = self._prep_rank
+            default = self._prep_default
+            # Python's Timsort is stable, so tasks absent from prep_priority preserve creation order
+            ordered = sorted(queued_tasks, key=lambda t: rank.get(t.id, default))
+        return apply_starvation_guard(sim, ordered)
 
     def prioritize_releases(
         self,
@@ -41,8 +43,10 @@ class SequencePolicy(DecisionPolicy):
         ready_carriers: list[SimCarrier],
     ) -> list[SimCarrier]:
         if not self._release_rank or len(ready_carriers) <= 1:
-            return list(ready_carriers)
-        rank = self._release_rank
-        default = self._release_default
-        # Stable sort appends items absent from release_priority in carrier creation order
-        return sorted(ready_carriers, key=lambda c: rank.get(c.item_id, default))
+            ordered = list(ready_carriers)
+        else:
+            rank = self._release_rank
+            default = self._release_default
+            # Stable sort appends items absent from release_priority in carrier creation order
+            ordered = sorted(ready_carriers, key=lambda c: rank.get(c.item_id, default))
+        return apply_starvation_guard(sim, ordered)

@@ -25,6 +25,7 @@ from policies import DecisionPolicy, make_policy
 from topology import ZONE_META, WarehouseTopology
 
 ALLOWED_ROBOT_RULES = ("earliest_finish", "first_idle")
+ALLOWED_GWO_BUDGET_MODES = ("wall", "iterations")
 
 
 @dataclass
@@ -56,8 +57,12 @@ class SimConfig:
     gwo_population: int = 10
     gwo_iterations: int = 12
     gwo_time_budget_s: float = 1.5
+    gwo_budget_mode: str = "wall"
+    gwo_max_evaluations: int | None = None
+    gwo_max_orders_in_plan: int = 40
     gwo_horizon_s: float = 120.0
     replan_interval_s: float = 30.0
+    starvation_guard_s: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -84,8 +89,12 @@ class SimConfig:
             "gwo_population": self.gwo_population,
             "gwo_iterations": self.gwo_iterations,
             "gwo_time_budget_s": self.gwo_time_budget_s,
+            "gwo_budget_mode": self.gwo_budget_mode,
+            "gwo_max_evaluations": self.gwo_max_evaluations,
+            "gwo_max_orders_in_plan": self.gwo_max_orders_in_plan,
             "gwo_horizon_s": self.gwo_horizon_s,
             "replan_interval_s": self.replan_interval_s,
+            "starvation_guard_s": self.starvation_guard_s,
         }
 
 
@@ -176,17 +185,29 @@ class WarehouseSimulator:
             raise ValueError(f"Unknown robot_rule '{self.cfg.robot_rule}'. Allowed: {allowed}")
         if self.cfg.max_open_orders < 1 or self.cfg.max_open_orders > 500:
             raise ValueError(f"max_open_orders must be between 1 and 500, got {self.cfg.max_open_orders}")
-        if self.cfg.policy in ("B3", "P1"):
+        if self.cfg.gwo_budget_mode not in ALLOWED_GWO_BUDGET_MODES:
+            allowed_modes = ", ".join(ALLOWED_GWO_BUDGET_MODES)
+            raise ValueError(
+                f"Unknown gwo_budget_mode '{self.cfg.gwo_budget_mode}'. Allowed: {allowed_modes}"
+            )
+        if self.cfg.policy in ("B3", "P1", "P1g"):
             self.policy: DecisionPolicy = make_policy(
                 self.cfg.policy,
                 replan_interval_s=self.cfg.replan_interval_s,
                 population=self.cfg.gwo_population,
                 iterations=self.cfg.gwo_iterations,
                 time_budget_s=self.cfg.gwo_time_budget_s,
+                budget_mode=self.cfg.gwo_budget_mode,
+                max_evaluations=self.cfg.gwo_max_evaluations,
+                max_orders_in_plan=self.cfg.gwo_max_orders_in_plan,
                 horizon_s=self.cfg.gwo_horizon_s,
             )
         else:
             self.policy = make_policy(self.cfg.policy)
+        # Propagate policy default starvation guard (e.g. 300 s for B2g/P1g) onto config
+        # so clones and SequencePolicy inside build_schedule match live execution identically.
+        if self.cfg.starvation_guard_s is None and self.policy.default_starvation_guard_s is not None:
+            self.cfg = replace(self.cfg, starvation_guard_s=self.policy.default_starvation_guard_s)
         self.order_rng: random.Random = random.Random(self.cfg.seed)
         self.rng: random.Random = self.order_rng
         self.planner_rng: random.Random = random.Random(self.cfg.seed * 7919 + 1)

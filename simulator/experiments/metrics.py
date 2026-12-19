@@ -107,6 +107,9 @@ def compute_metrics(sim: WarehouseSimulator, warmup_s: float = 120.0) -> dict[st
     plans_accepted = sum(
         1 for d in plan_decisions if bool(d.get("details", {}).get("accepted"))
     )
+    total_evaluations = sum(
+        int(d.get("details", {}).get("evaluations", 0)) for d in plan_decisions
+    )
 
     def _r(val: float | None, digits: int = 3) -> float | None:
         return round(val, digits) if val is not None else None
@@ -127,6 +130,7 @@ def compute_metrics(sim: WarehouseSimulator, warmup_s: float = 120.0) -> dict[st
         "mean_buffer_wait_s": _r(_mean(buffer_waits)),
         "plan_count": len(plan_decisions),
         "plans_accepted": plans_accepted,
+        "total_evaluations": total_evaluations,
         "mean_decision_wall_ms": round(sum(wall_times_ms) / len(wall_times_ms), 3) if wall_times_ms else 0.0,
         "total_decision_wall_ms": round(sum(wall_times_ms), 3) if wall_times_ms else 0.0,
     }

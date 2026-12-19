@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any
 
-from policies.base import DecisionPolicy
+from policies.base import DecisionPolicy, apply_starvation_guard
 
 if TYPE_CHECKING:
     from engine import SimCarrier, SimTask, WarehouseSimulator
@@ -36,6 +36,9 @@ class PlannedGwoPolicy(DecisionPolicy):
         population: int = 10,
         iterations: int = 12,
         time_budget_s: float = 1.5,
+        budget_mode: str = "wall",
+        max_evaluations: int | None = None,
+        max_orders_in_plan: int = 40,
         horizon_s: float = 120.0,
         lookahead_tick_s: float = 0.4,
         name: str | None = None,
@@ -46,6 +49,9 @@ class PlannedGwoPolicy(DecisionPolicy):
         self.population: int = population
         self.iterations: int = iterations
         self.time_budget_s: float = time_budget_s
+        self.budget_mode: str = budget_mode
+        self.max_evaluations: int | None = max_evaluations
+        self.max_orders_in_plan: int = max_orders_in_plan
         self.horizon_s: float = horizon_s
         self.lookahead_tick_s: float = lookahead_tick_s
 
@@ -102,6 +108,9 @@ class PlannedGwoPolicy(DecisionPolicy):
             population_size=self.population,
             max_iterations=self.iterations,
             time_budget_s=self.time_budget_s,
+            budget_mode=self.budget_mode,
+            max_evaluations=self.max_evaluations,
+            max_orders_in_plan=self.max_orders_in_plan,
             horizon_s=self.horizon_s,
             lookahead_tick_s=self.lookahead_tick_s,
             incumbent_prep=self.current_prep if self.has_plan else None,
@@ -188,10 +197,14 @@ class PlannedGwoPolicy(DecisionPolicy):
         queued_tasks: list[SimTask],
     ) -> list[SimTask]:
         if not self.search_prep or not self._prep_rank or len(queued_tasks) <= 1:
-            return list(queued_tasks)
-        rank = self._prep_rank
-        default = len(rank)
-        return sorted(queued_tasks, key=lambda t: rank.get(t.id, default))
+            ordered = list(queued_tasks)
+        else:
+            rank = self._prep_rank
+            default = len(rank)
+            ordered = sorted(queued_tasks, key=lambda t: rank.get(t.id, default))
+        return apply_starvation_guard(
+            sim, ordered, guard_s=self.effective_starvation_guard_s(sim)
+        )
 
     def prioritize_releases(
         self,
@@ -199,10 +212,14 @@ class PlannedGwoPolicy(DecisionPolicy):
         ready_carriers: list[SimCarrier],
     ) -> list[SimCarrier]:
         if not self._release_rank or len(ready_carriers) <= 1:
-            return list(ready_carriers)
-        rank = self._release_rank
-        default = len(rank)
-        return sorted(ready_carriers, key=lambda c: rank.get(c.item_id, default))
+            ordered = list(ready_carriers)
+        else:
+            rank = self._release_rank
+            default = len(rank)
+            ordered = sorted(ready_carriers, key=lambda c: rank.get(c.item_id, default))
+        return apply_starvation_guard(
+            sim, ordered, guard_s=self.effective_starvation_guard_s(sim)
+        )
 
 
 class B3ReleaseGwoPolicy(PlannedGwoPolicy):
@@ -225,3 +242,15 @@ class P1IntegratedGwoPolicy(PlannedGwoPolicy):
         kwargs.pop("search_prep", None)
         kwargs.pop("name", None)
         super().__init__(search_prep=True, name="P1", **kwargs)
+
+
+class P1GuardedGwoPolicy(PlannedGwoPolicy):
+    """P1g: Integrated GWO with a 300 s starvation guard by default."""
+
+    name: str = "P1g"
+    default_starvation_guard_s: float | None = 300.0
+
+    def __init__(self, **kwargs: Any) -> None:
+        kwargs.pop("search_prep", None)
+        kwargs.pop("name", None)
+        super().__init__(search_prep=True, name="P1g", **kwargs)

@@ -27,15 +27,24 @@ class GwoResult:
     item_ids: list[str] = field(default_factory=list)
 
 
-def collect_decision_ids(sim: WarehouseSimulator) -> tuple[list[str], list[str]]:
-    """Return ``(queued_task_ids, releasable_item_ids)`` for currently open orders O_t.
+def collect_decision_ids(
+    sim: WarehouseSimulator,
+    *,
+    max_orders_in_plan: int | None = None,
+) -> tuple[list[str], list[str]]:
+    """Return ``(queued_task_ids, releasable_item_ids)`` for open orders O_t.
 
-    - ``queued_task_ids``: tasks of O_t still in QUEUED state (creation order = B1 order).
-    - ``releasable_item_ids``: items of O_t not yet on the belt, in consolidation,
-      packing, or consumed. Currently READY carriers appear first in carrier creation
-      order (B1 drop order), followed by remaining not-yet-dropped items in creation order.
+    When ``max_orders_in_plan`` is set, only the oldest open orders (by arrival time,
+    then order id) up to that limit are included in the GWO decision vector; any newer
+    open orders are left unlisted so ``SequencePolicy`` / ``PlannedGwoPolicy`` append
+    them in FIFO order.
     """
-    open_order_ids = {o.id for o in sim.orders.values() if o.status != "COMPLETED"}
+    open_orders = [o for o in sim.orders.values() if o.status != "COMPLETED"]
+    if max_orders_in_plan is not None and len(open_orders) > max_orders_in_plan:
+        open_orders.sort(key=lambda o: (o.arrival_s, o.id))
+        open_orders = open_orders[:max_orders_in_plan]
+    open_order_ids = {o.id for o in open_orders}
+
     task_ids = [
         t.id
         for t in sim.tasks.values()
@@ -102,23 +111,36 @@ def run_gwo(
     population_size: int = 10,
     max_iterations: int = 12,
     time_budget_s: float = 1.5,
+    budget_mode: str = "wall",
+    max_evaluations: int | None = None,
+    max_orders_in_plan: int = 40,
     horizon_s: float = 120.0,
     lookahead_tick_s: float = 0.4,
     incumbent_prep: list[str] | None = None,
     incumbent_release: list[str] | None = None,
     rng: random.Random | None = None,
 ) -> GwoResult:
-    """Optimize ``(prep_priority, release_priority)`` with standard GWO on a simulator snapshot."""
+    """Optimize ``(prep_priority, release_priority)`` with standard GWO on a simulator snapshot.
+
+    Budget modes:
+      - ``"wall"``: stop at ``max_iterations``, ``max_evaluations`` (if set), or ``time_budget_s``.
+      - ``"iterations"``: stop deterministically at ``max_iterations`` (and ``max_evaluations``
+        if set); wall-clock time acts only as a high safety cap (>= 60 s).
+    """
+    if budget_mode not in ("wall", "iterations"):
+        raise ValueError(f"Unknown budget_mode '{budget_mode}'. Expected 'wall' or 'iterations'.")
+
     t0 = perf_counter()
     planner_rng = rng if rng is not None else sim.planner_rng
     pop_n = max(3, int(population_size))
     t_max = max(1, int(max_iterations))
+    safety_wall_s = time_budget_s if budget_mode == "wall" else max(60.0, time_budget_s * 40.0)
 
     # Clamp lookahead tick safely within safe_gap / belt_speed
     max_safe_tick_s = sim.cfg.safe_gap_m / sim.cfg.belt_speed_mps
     eff_tick_s = min(lookahead_tick_s, max_safe_tick_s)
 
-    task_ids, item_ids = collect_decision_ids(sim)
+    task_ids, item_ids = collect_decision_ids(sim, max_orders_in_plan=max_orders_in_plan)
     m = len(task_ids)
     n = len(item_ids)
     dim = m + n
@@ -228,14 +250,19 @@ def run_gwo(
         population.append(x_seed)
         fitness.append(fit)
 
+    def budget_exhausted() -> bool:
+        if max_evaluations is not None and evaluations >= max_evaluations:
+            return True
+        return (perf_counter() - t0) >= safety_wall_s
+
     # Fill remaining population slots with uniform random wolves from planner_rng
     while len(population) < pop_n:
+        if budget_exhausted():
+            break
         if search_prep:
             x_rand = [planner_rng.random() for _ in range(dim)]
         else:
             x_rand = list(p_b1) + [planner_rng.random() for _ in range(n)]
-        if (perf_counter() - t0) >= time_budget_s:
-            break
         plan, prep, rel = evaluate_keys(x_rand)
         fit = record_candidate(x_rand, plan, prep, rel)
         population.append(x_rand)
@@ -255,14 +282,14 @@ def run_gwo(
     start_dim = 0 if search_prep else m
 
     for k in range(1, t_max + 1):
-        if (perf_counter() - t0) >= time_budget_s:
+        if budget_exhausted():
             break
         a = 2.0 - 2.0 * (k / t_max)
         alpha, beta, delta = get_alpha_beta_delta()
         iter_updated = False
 
         for i in range(len(population)):
-            if (perf_counter() - t0) >= time_budget_s:
+            if budget_exhausted():
                 break
             x_cur = population[i]
             x_new = list(p_b1) + [0.0] * n if not search_prep else [0.0] * dim

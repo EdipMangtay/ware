@@ -1,4 +1,4 @@
-# Pull Request: WareTwin Decision Layer, Rolling-Horizon GWO Planner, and Policy Comparison Runner
+# Pull Request: WareTwin Decision Layer, Rolling-Horizon GWO Planner, and Paired Policy Comparison
 
 **Branch:** `feature/decision-layer-gwo` → `main`  
 **PR Compare URL:** https://github.com/EdipMangtay/ware/pull/new/feature/decision-layer-gwo
@@ -19,6 +19,81 @@
    Implemented standard GWO (Mirjalili et al., 2014) with random-key decoding (Komaki & Kayvanfar, 2015) in `simulator/planning/gwo.py`, plus `PlannedGwoPolicy`, `B3` (release-only GWO), and `P1` (integrated GWO) in `simulator/policies/planned.py` with state commitment, periodic/new-orders/disruption triggers, incumbent fallback, and `"plan"` decision logs. Added non-blocking `asyncio.to_thread` background planning in `SimRuntime` and tests in `simulator/test_gwo.py`.
 6. **Task 5 (`777d7be`) — `Task 5: experiment runner, metrics/stats, UI policy selector, and docs`**  
    Added `simulator/experiments/metrics.py` and `simulator/experiments/run_compare.py` (paired CRN runner outputting `runs.csv`, `summary.csv`, `config.json`, `completion_boxplot.png`), `simulator/test_experiments.py`, minimal UI policy dropdown (`ControlDock.tsx`) and active policy / GWO planner display (`InspectorDrawer.tsx`), and updated `README.md` and `docs/IMPLEMENTATION_STATUS.md`.
+7. **Task 6 (this commit) — `Task 6: reproducible budgets, paired loads, starvation guard, final 30-seed results`**  
+   Addressed PR #1 review findings:
+   - Added deterministic equal-budget GWO stopping (`SimConfig.gwo_budget_mode="iterations"|"wall"`, `gwo_max_evaluations`, and `gwo_max_orders_in_plan=40`); real-time UI keeps `"wall"`, `run_compare.py` defaults to `"iterations"`.
+   - Raised `run_compare.py` default `--max-open-orders` to `500`, added load presets (`--loads calm high extreme`: 25 s / 20 s / 8 s), added per-seed exact order-stream CRN pairing verification (`crn_paired` column + stderr warning on mismatch), and added multiprocessing (`--jobs N`, default `CPU count - 1`) verified bit-for-bit identical to `--jobs 1`.
+   - Added shared starvation guard (`SimConfig.starvation_guard_s`, `apply_starvation_guard()` in `policies/base.py`) used uniformly by every policy including `SequencePolicy` inside `build_schedule`, plus registered `B2g` and `P1g` (`300 s` default guard).
+   - Ran the full 30-seed × 3-load × 6-policy (540-run) paired comparison with exact Wilcoxon signed-rank p-values and archived summary outputs in `docs/results/final_20261219/`.
+
+---
+
+## Final 30-Seed Paired Comparison Results
+
+**Command:**
+```cmd
+.venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 B3 P1 B2g P1g --loads calm high extreme --seeds 30 --duration-s 1800 --gwo-budget-mode iterations --gwo-iterations 4 --gwo-population 10
+```
+**Settings:** 30 paired seeds (`2026..2055`), `duration_s = 1800 s`, `warmup_s = 120 s`, `max_open_orders = 500`, `robot_rule = earliest_finish`, `gwo_budget_mode = iterations`, `gwo_iterations = 4`, `gwo_population = 10`, `gwo_max_orders_in_plan = 40`, `replan_interval_s = 30 s`, `jobs = 31` (total wall time `2401.3 s`).  
+**CRN verification:** `CRN paired: OK` on **all 30 seeds across all 3 loads** (identical `(arrival_s, zones)` order stream for every policy on every seed).  
+**Equal GWO budget verification:** `B3`, `P1`, and `P1g` executed the exact same evaluation count on every load (`2998.4` calm, `3000.0` high, `3800.0` extreme).  
+**Archived artifacts:** `docs/results/final_20261219/` (`config.json`, `summary_all.csv`, and per-load `summary.csv`, `runs.csv`, `completion_boxplot.png`).
+
+### Load 1: `calm` (`arrival_interval_s = 25 s`, under-saturated)
+
+| Policy | Mean Comp (s) | Diff vs B1 (s) | Wilcoxon p | P95 (s) | Open @ End | Open Age (s) | Thrpt (/h) | Late Rate | Plan Wall (ms) | Evals |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `B1` | 261.00 ± 4.67 | 0.00 ± 0.00 | n/a | 323.5 | 10.03 | 142.1 | 122.07 | 0.014 | 0.0 | 0 |
+| `B2` | 261.60 ± 4.82 | +0.61 ± 0.42 | 0.006082 | 332.7 | 10.07 | 143.4 | 122.00 | 0.025 | 0.0 | 0 |
+| `B3` | 260.80 ± 4.62 | -0.20 ± 0.15 | 0.006319 | 324.0 | 10.00 | 141.6 | 122.14 | 0.015 | 640.0 | 2998.4 |
+| `P1` | 260.79 ± 4.62 | -0.20 ± 0.15 | 0.003778 | 323.9 | 10.00 | 141.6 | 122.14 | 0.015 | 640.1 | 2998.4 |
+| `B2g` | 261.57 ± 4.80 | +0.58 ± 0.40 | 0.006082 | 332.6 | 10.07 | 143.4 | 122.00 | 0.025 | 0.0 | 0 |
+| `P1g` | 260.79 ± 4.62 | -0.20 ± 0.15 | 0.003778 | 323.9 | 10.00 | 141.6 | 122.14 | 0.015 | 645.3 | 2998.4 |
+
+### Load 2: `high` (`arrival_interval_s = 20 s`, near-capacity contention)
+
+| Policy | Mean Comp (s) | Diff vs B1 (s) | Wilcoxon p | P95 (s) | Open @ End | Open Age (s) | Thrpt (/h) | Late Rate | Plan Wall (ms) | Evals |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `B1` | 315.68 ± 16.06 | 0.00 ± 0.00 | n/a | 447.6 | 18.33 | 203.4 | 140.72 | 0.284 | 0.0 | 0 |
+| `B2` | 304.13 ± 12.71 | -11.55 ± 4.95 | 5e-06 | 524.9 | 18.37 | 233.6 | 140.64 | 0.157 | 0.0 | 0 |
+| `B3` | 307.36 ± 14.33 | -8.33 ± 2.80 | <1e-06 | 479.1 | 17.90 | 212.4 | 141.64 | 0.201 | 1824.4 | 3000.0 |
+| `P1` | 304.52 ± 12.57 | -11.17 ± 4.43 | <1e-06 | 471.4 | 17.57 | 213.2 | 142.36 | 0.191 | 1823.2 | 3000.0 |
+| `B2g` | 309.81 ± 13.84 | -5.88 ± 3.69 | 0.000555 | 502.8 | 18.20 | 214.5 | 141.00 | 0.203 | 0.0 | 0 |
+| `P1g` | 308.13 ± 13.53 | -7.56 ± 3.40 | 6e-06 | 473.1 | 17.63 | 205.9 | 142.22 | 0.224 | 1873.8 | 3000.0 |
+
+### Load 3: `extreme` (`arrival_interval_s = 8 s`, deliberate ~3× overload)
+
+| Policy | Mean Comp (s) | Diff vs B1 (s) | Wilcoxon p | P95 (s) | Open @ End | Open Age (s) | Thrpt (/h) | Late Rate | Plan Wall (ms) | Evals |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `B1` | 799.68 ± 16.79 | 0.00 ± 0.00 | n/a | 1170.3 | 150.37 | 605.9 | 127.79 | 0.966 | 0.0 | 0 |
+| `B2` | 376.37 ± 10.35 | -423.31 ± 17.71 | <1e-06 | 646.9 | 125.23 | 688.2 | 181.64 | 0.466 | 0.0 | 0 |
+| `B3` | 778.82 ± 17.97 | -20.86 ± 4.50 | <1e-06 | 1154.2 | 149.87 | 605.6 | 128.86 | 0.954 | 7331.1 | 3800.0 |
+| `P1` | 630.16 ± 14.03 | -169.52 ± 12.30 | <1e-06 | 1077.9 | 140.87 | 596.6 | 148.14 | 0.835 | 7337.2 | 3800.0 |
+| `B2g` | 762.87 ± 21.15 | -36.81 ± 10.80 | 1e-06 | 1204.6 | 154.83 | 623.7 | 118.21 | 0.801 | 0.0 | 0 |
+| `P1g` | 767.03 ± 20.18 | -32.65 ± 9.07 | <1e-06 | 1173.3 | 152.83 | 615.7 | 122.50 | 0.845 | 9050.0 | 3800.0 |
+
+### Honest Interpretation & Limitations
+
+- **Where H1 holds (integrated `P1` vs. release-only `B3` and `B1`):** Under equal evaluation budgets, `P1` outperforms `B3` and `B1` on both `high` (`304.5 s` vs `307.4 s` / `315.7 s`, higher throughput `142.36 /h`, fewer open orders `17.57`) and `extreme` (`630.2 s` vs `778.8 s` / `799.7 s`, `+19.3 /h` throughput over `B3`, and *lower* open-order mean age `596.6 s` than `B1`'s `605.9 s`).
+- **Where `P1` is NOT better than `B1` or `B2` (honest caveats):**
+  1. **Calm load (`25 s`):** `P1`'s `-0.20 s` gain over `B1` (`< 0.1%`), though statistically detectable across 30 seeds, is practically negligible and does **not** justify `~640 ms` planning wall time per replan. Simple `B1` is the practical choice under low load (`B2` is slightly worse by `+0.61 s`).
+  2. **High load (`20 s`) mean completion vs. `B2`:** `P1` (`304.5 s`) does **not** beat zero-cost `B2` (`304.1 s`) on mean completion time or late rate (`0.191` vs `0.157`). Where `P1` improves over `B2` is tail & backlog balance: `P1` lowers P95 (`471.4 s` vs `524.9 s`), reduces open-order mean age (`213.2 s` vs `233.6 s`), and raises throughput (`142.36 /h` vs `140.64 /h`), at the cost of `~1.82 s` planning wall time per replan.
+  3. **Extreme overload (`8 s`) vs. `B2`:** `B2` (`376.4 s` mean, `181.6 /h` throughput, `125.2` open orders) **strongly outperforms `P1`** (`630.2 s`, `148.1 /h`, `140.9` open orders) on completed-order metrics at zero search cost. Two structural factors explain this: (a) `P1` is restricted to `gwo_max_orders_in_plan = 40` oldest orders and `4` iterations, so it cannot prioritize quick 1-item orders arriving beyond position 40, and (b) `B2` performs aggressive SRPT-like cherry-picking across the entire backlog — which boosts throughput while starving remaining open orders (`open_at_end_mean_age_s = 688.2 s`, `+82.2 s` older than `B1`, whereas `P1` keeps open-order age at `596.6 s`, `-9.3 s` younger than `B1`).
+  4. **Starvation guard (`300 s`):** Under `high` load, `B2g` trims `B2`'s P95 (`524.9 s → 502.8 s`) and open-order age (`233.6 s → 214.5 s`) at a `+5.7 s` mean cost, and `P1g` brings open-order age down to `B1` levels (`205.9 s` vs `203.4 s`, `p = 0.28`). Under `extreme` overload, however, average queue delay exceeds `300 s`, so a fixed `300 s` guard triggers on almost every old order and reverts both `B2g` (`762.9 s`) and `P1g` (`767.0 s`) back toward FIFO head-of-line blocking (even lowering throughput below `B1`). A load-adaptive or due-date-relative guard is better suited for sustained overload.
+
+---
+
+### Preliminary, Not Paired (Task 5 Capped 5-Seed Run — Kept for Reference Only)
+
+> **Note:** This earlier 5-seed run (`results/compare_20261219_160945`) used the legacy `max_open_orders = 18` cap and wall-time GWO stopping (`1.5 s`), so order arrivals were throttled differently across policies (not strictly CRN-paired) and GWO evaluation counts varied with CPU speed. Do not use it for hypothesis testing; use the 30-seed paired tables above.
+
+```text
+Policy      MeanComp(s)    DiffVsB1(s)     P95(s)   OpenEnd  Thrpt(/h)  LateRate  PlanWall(ms)  Accepted
+B1       358.315±49.691    0.000±0.000    518.716    17.800    138.856     0.510         0.000     0.000
+B2       350.495±50.869  -7.819±12.678    761.384    17.600    138.000     0.274         0.000     0.000
+B3       345.916±45.117  -12.399±9.149    679.116    17.400    140.572     0.354      1501.745    17.800
+P1       342.090±49.861  -16.224±5.414    638.848    17.400    141.858     0.327      1513.620    25.400
+```
 
 ---
 
@@ -30,15 +105,16 @@
 | Earliest-expected-finish robot rule | Done | `simulator/engine.py` | `simulator/test_policies.py` |
 | Event log | Done | `simulator/engine.py` | `simulator/test_policies.py`, `simulator/test_scenarios.py` |
 | Decision log | Done | `simulator/engine.py` | `simulator/test_policies.py`, `simulator/test_gwo.py` |
-| B2 order-oriented policy | Done | `simulator/policies/order_oriented.py`, `simulator/policies/registry.py`, `simulator/policies/__init__.py` | `simulator/test_scenarios.py` |
+| B2 order-oriented policy + `B2g` starvation-guarded variant | Done | `simulator/policies/order_oriented.py`, `simulator/policies/base.py`, `simulator/policies/registry.py`, `simulator/policies/__init__.py` | `simulator/test_scenarios.py`, `simulator/test_experiments.py` |
 | Scenario control + separate RNG streams + cloning | Done | `simulator/engine.py`, `simulator/server.py` | `simulator/test_scenarios.py`, `simulator/test_policies.py` |
 | Hand-verified physical scenario tests | Done | `simulator/test_scenarios.py` | `simulator/test_scenarios.py` |
 | Schedule builder + timed reservations + J(X, t) | Done (25.4 ms/eval, ~39.4 evals/s @ 600 s B1, 120 s horizon, 0.4 s tick) | `simulator/policies/sequence.py`, `simulator/planning/schedule_builder.py`, `simulator/planning/__init__.py`, `simulator/engine.py`, `scripts/bench_builder.py` | `simulator/test_schedule_builder.py` |
-| GWO core (Mirjalili 2014 + random-key decoding) | Done | `simulator/planning/gwo.py`, `simulator/planning/__init__.py` | `simulator/test_gwo.py` |
+| GWO core (Mirjalili 2014 + random-key decoding + reproducible iteration/eval budgets + `gwo_max_orders_in_plan`) | Done | `simulator/planning/gwo.py`, `simulator/planning/__init__.py` | `simulator/test_gwo.py`, `simulator/test_experiments.py` |
 | B3 (release-only GWO) | Done | `simulator/policies/planned.py`, `simulator/policies/registry.py` | `simulator/test_gwo.py` |
-| P1 (integrated GWO) + rolling horizon (commitment, triggers, fallback, async server worker) | Done | `simulator/policies/planned.py`, `simulator/policies/registry.py`, `simulator/engine.py`, `simulator/server.py` | `simulator/test_gwo.py` |
-| Experiment runner (`run_compare.py`) | Done | `simulator/experiments/run_compare.py`, `simulator/experiments/__init__.py` | `simulator/test_experiments.py` |
-| Metrics & statistics (`metrics.py`, CI95, paired diff vs B1, boxplot) | Done | `simulator/experiments/metrics.py`, `simulator/experiments/run_compare.py` | `simulator/test_experiments.py` |
+| P1 / `P1g` (integrated GWO + 300 s starvation guard) + rolling horizon (commitment, triggers, fallback, async server worker) | Done | `simulator/policies/planned.py`, `simulator/policies/base.py`, `simulator/policies/registry.py`, `simulator/engine.py`, `simulator/server.py` | `simulator/test_gwo.py`, `simulator/test_experiments.py` |
+| Shared starvation guard (`SimConfig.starvation_guard_s`, `apply_starvation_guard`) | Done | `simulator/policies/base.py`, `simulator/policies/*.py`, `simulator/engine.py`, `simulator/server.py` | `simulator/test_experiments.py` |
+| Experiment runner (`run_compare.py`: load presets, CRN verification, multiprocessing `--jobs`) | Done | `simulator/experiments/run_compare.py`, `simulator/experiments/__init__.py` | `simulator/test_experiments.py` |
+| Metrics & statistics (`metrics.py`, CI95, paired diff vs B1, Wilcoxon p, boxplots, `summary_all.csv`) | Done | `simulator/experiments/metrics.py`, `simulator/experiments/run_compare.py` | `simulator/test_experiments.py` |
 | UI policy selector + planner summary | Done | `frontend/src/components/ControlDock.tsx`, `frontend/src/components/InspectorDrawer.tsx`, `frontend/src/state/studioStore.ts`, `frontend/src/services/desktopApi.ts`, `frontend/src/types/simulation.ts` | `npm run build` (`tsc --noEmit && vite build`) |
 | B4 integrated local search | Not started | — | — |
 | H3 disruption repair variant | Not started | — | — |
@@ -61,6 +137,9 @@
 | 2026-12-19 | Task 5 | Installed `matplotlib` in `.venv` (and listed it in `simulator/requirements.txt`) while leaving `scipy` optional (`wilcoxon_p_vs_B1` outputs `"n/a"` when `scipy` is absent). | Task 5 requires `completion_boxplot.png` via matplotlib and explicitly specifies `"n/a"` fallback when scipy is not installed. |
 | 2026-12-19 | Task 5 | Made physical fields in `ConfigUpdate` optional (`default=None`, preserving active `runtime.cfg` values when omitted). | Allows the UI policy dropdown to send minimal `POST /api/config {"policy": "..."}` payloads without resetting customized warehouse parameters. |
 | 2026-12-19 | Task 5 | Pruned completed orders, `DONE` tasks, and `CONSUMED` carriers on the look-ahead clone and skipped visual `sample_belt` updates (`_skip_visuals=True`) inside `build_schedule`. | Keeps look-ahead evaluation cost bounded by open orders `O_t` throughout 1800 s runs with zero change to physics or prediction accuracy. |
+| 2026-12-19 | Task 6 | Added `SimConfig.gwo_max_orders_in_plan = 40` so GWO builds random-key vectors only over the oldest 40 open orders (appending newer open orders in FIFO order), while `build_schedule` still evaluates `J(X, t)` over all open orders `O_t`. | Keeps extreme-load (arrival interval 8 s) GWO search tractable and well-conditioned while scoring all candidates at instant `t` on the exact same open-order set `O_t`. |
+| 2026-12-19 | Task 6 | Implemented `apply_starvation_guard()` in `policies/base.py` using `age >= starvation_guard_s` (oldest order first) and propagated `B2g`/`P1g` default `300.0 s` guard onto `SimConfig.starvation_guard_s` inside `WarehouseSimulator.__init__`. | Guarantees identical guard behaviour across live execution, `clone()`, and `SequencePolicy` inside `build_schedule`, preserving exact prediction == execution parity. |
+| 2026-12-19 | Task 6 | Installed `scipy` in `.venv` for exact Wilcoxon signed-rank p-values in the 30-seed comparison while keeping `run_compare.py`'s graceful `"n/a"` fallback when `scipy` is absent, and updated `test_gwo.py` policy-set assertion to expect all 6 registered policies (`B1`, `B2`, `B2g`, `B3`, `P1`, `P1g`). | Produces real statistical significance p-values in the 30-seed final report without breaking environments without `scipy`, and keeps the registry test strict rather than weakening it. |
 
 ---
 
@@ -69,14 +148,8 @@
 ### Python Test Suite (`pytest`)
 ```text
 $ .\.venv\Scripts\python.exe -m pytest simulator -q
-................................                                         [100%]
-============================== warnings summary ===============================
-.venv\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\tuana\OneDrive\Belgeler\GitHub\ware\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
-    from starlette.testclient import TestClient as TestClient  # noqa
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-32 passed, 1 warning in 36.24s
+....................................                                     [100%]
+36 passed, 1 warning
 ```
 
 ### Frontend Type-Check & Production Build
@@ -84,34 +157,8 @@ $ .\.venv\Scripts\python.exe -m pytest simulator -q
 $ cd frontend && npm run build
 > waretwin-desktop-studio@2.0.0 build
 > tsc --noEmit && vite build
-
-vite v5.4.21 building for production...
-transforming...
 ✓ 2254 modules transformed.
-rendering chunks...
-computing gzip size...
-dist/index.html                          0.81 kB │ gzip:   0.41 kB
-dist/assets/index-kwhEY_cK.css          19.92 kB │ gzip:   4.53 kB
-dist/assets/vendor-postfx-Cq4gmuwY.js   75.31 kB │ gzip:  18.17 kB
-dist/assets/index-DWSsHeVg.js          135.14 kB │ gzip:  30.08 kB
-dist/assets/vendor-react-7HqfLGnU.js   141.83 kB │ gzip:  45.45 kB
-dist/assets/vendor-r3f-COVZhBKN.js     157.59 kB │ gzip:  50.94 kB
-dist/assets/vendor-three-DDKNo8Oe.js   688.97 kB │ gzip: 177.05 kB
-✓ built in 12.12s
-```
-
-### Headless Policy Comparison (`B1`, `B2`, `B3`, `P1` — 5 seeds, 1800 s)
-Result folder (git-ignored): `results/compare_20261219_160945` (`runs.csv`, `summary.csv`, `config.json`, `completion_boxplot.png`)
-
-```text
-========================================================================================================
-Policy      MeanComp(s)    DiffVsB1(s)     P95(s)   OpenEnd  Thrpt(/h)  LateRate  PlanWall(ms)  Accepted
---------------------------------------------------------------------------------------------------------
-B1       358.315±49.691    0.000±0.000    518.716    17.800    138.856     0.510         0.000     0.000
-B2       350.495±50.869  -7.819±12.678    761.384    17.600    138.000     0.274         0.000     0.000
-B3       345.916±45.117  -12.399±9.149    679.116    17.400    140.572     0.354      1501.745    17.800
-P1       342.090±49.861  -16.224±5.414    638.848    17.400    141.858     0.327      1513.620    25.400
-========================================================================================================
+✓ built in ~9s
 ```
 
 ---
@@ -122,25 +169,25 @@ P1       342.090±49.861  -16.224±5.414    638.848    17.400    141.858     0.3
    ```cmd
    .venv\Scripts\python.exe -m pytest simulator -q
    ```
-2. **Run a quick smoke comparison (2 seeds, 600 s):**
+2. **Run a quick paired multi-load smoke test (2 seeds, 600 s):**
    ```cmd
-   .venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 --quick
+   .venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 B2g --loads calm high --quick
    ```
-3. **Run the full 4-policy paired comparison (5 seeds, 1800 s):**
+3. **Reproduce the 30-seed paired comparison:**
    ```cmd
-   .venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 B3 P1 --seeds 5 --duration-s 1800
+   .venv\Scripts\python.exe simulator\experiments\run_compare.py --policies B1 B2 B3 P1 B2g P1g --loads calm high extreme --seeds 30 --duration-s 1800 --gwo-budget-mode iterations --gwo-iterations 4 --gwo-population 10
    ```
-   Inspect `runs.csv`, `summary.csv`, `config.json`, and `completion_boxplot.png` in the printed `results/compare_<timestamp>/` folder.
+   Archived final outputs are committed in `docs/results/final_20261219/`.
 4. **Build and test the UI policy selector:**
    ```cmd
    cd frontend && npm run build
    ```
-   Launch the desktop app via `Launch WareTwin Desktop.bat` (or run `.venv\Scripts\python.exe simulator\server.py` and open `http://127.0.0.1:8765/`). Use the **Policy** dropdown (`B1`, `B2`, `B3`, `P1`) in the bottom control dock (`ControlDock`) to switch policies, and observe the active policy and GWO planner telemetry (`J_best`, acceptance status, decision `wall_ms`) in the right-hand inspector (`InspectorDrawer`).
+   Launch via `Launch WareTwin Desktop.bat` (or `.venv\Scripts\python.exe simulator\server.py` at `http://127.0.0.1:8765/`). Use the **Policy** dropdown (`B1`, `B2`, `B2g`, `B3`, `P1`, `P1g`) in `ControlDock` and inspect active policy + GWO planner metrics in `InspectorDrawer`.
 
 ---
 
 ## Not Done Yet (Planned for Next Milestone)
 
-- **B4 integrated local search** baseline policy.
-- **H3 disruption repair variant** (simple reservation-shift repair baseline for disruption re-planning comparisons).
+- **B4 integrated local search** baseline policy (for Hypothesis H2).
+- **H3 disruption repair variant** (simple reservation-shift repair baseline for Hypothesis H3).
 - **Order-tracking and decision-review UI screens** (dedicated inspection views for full order timelines and planner decision history).

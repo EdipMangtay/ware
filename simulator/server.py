@@ -43,8 +43,12 @@ class ConfigUpdate(BaseModel):
     gwo_population: int | None = Field(default=None, ge=4, le=100)
     gwo_iterations: int | None = Field(default=None, ge=1, le=200)
     gwo_time_budget_s: float | None = Field(default=None, ge=0.05, le=30.0)
+    gwo_budget_mode: Literal["wall", "iterations"] | None = Field(default=None)
+    gwo_max_evaluations: int | None = Field(default=None, ge=3, le=10000)
+    gwo_max_orders_in_plan: int | None = Field(default=None, ge=1, le=500)
     gwo_horizon_s: float | None = Field(default=None, ge=20.0, le=600.0)
     replan_interval_s: float | None = Field(default=None, ge=2.0, le=300.0)
+    starvation_guard_s: float | None = Field(default=None, ge=10.0, le=3600.0)
 
     @field_validator("policy")
     @classmethod
@@ -271,6 +275,15 @@ async def post_command(body: SimCommand):
 
 @app.post("/api/config")
 async def update_config(body: ConfigUpdate):
+    next_policy = body.policy if body.policy is not None else runtime.cfg.policy
+    if body.starvation_guard_s is not None:
+        next_guard: float | None = body.starvation_guard_s
+    elif body.policy is not None and body.policy != runtime.cfg.policy:
+        # Reset implicit policy default guard when switching policies so e.g. P1g -> B1 disables guard
+        next_guard = None
+    else:
+        next_guard = runtime.cfg.starvation_guard_s
+
     cfg = SimConfig(
         robots_per_zone=body.robots_per_zone if body.robots_per_zone is not None else runtime.cfg.robots_per_zone,
         buffer_slots_per_zone=body.buffer_slots_per_zone if body.buffer_slots_per_zone is not None else runtime.cfg.buffer_slots_per_zone,
@@ -279,7 +292,7 @@ async def update_config(body: ConfigUpdate):
         robot_speed_mps=body.robot_speed_mps if body.robot_speed_mps is not None else runtime.cfg.robot_speed_mps,
         belt_speed_mps=body.belt_speed_mps if body.belt_speed_mps is not None else runtime.cfg.belt_speed_mps,
         arrival_interval_s=body.arrival_interval_s if body.arrival_interval_s is not None else runtime.cfg.arrival_interval_s,
-        policy=body.policy if body.policy is not None else runtime.cfg.policy,
+        policy=next_policy,
         robot_rule=body.robot_rule if body.robot_rule is not None else runtime.cfg.robot_rule,
         auto_orders=body.auto_orders if body.auto_orders is not None else runtime.cfg.auto_orders,
         initial_orders=body.initial_orders if body.initial_orders is not None else runtime.cfg.initial_orders,
@@ -287,8 +300,12 @@ async def update_config(body: ConfigUpdate):
         gwo_population=body.gwo_population if body.gwo_population is not None else runtime.cfg.gwo_population,
         gwo_iterations=body.gwo_iterations if body.gwo_iterations is not None else runtime.cfg.gwo_iterations,
         gwo_time_budget_s=body.gwo_time_budget_s if body.gwo_time_budget_s is not None else runtime.cfg.gwo_time_budget_s,
+        gwo_budget_mode=body.gwo_budget_mode if body.gwo_budget_mode is not None else runtime.cfg.gwo_budget_mode,
+        gwo_max_evaluations=body.gwo_max_evaluations if body.gwo_max_evaluations is not None else runtime.cfg.gwo_max_evaluations,
+        gwo_max_orders_in_plan=body.gwo_max_orders_in_plan if body.gwo_max_orders_in_plan is not None else runtime.cfg.gwo_max_orders_in_plan,
         gwo_horizon_s=body.gwo_horizon_s if body.gwo_horizon_s is not None else runtime.cfg.gwo_horizon_s,
         replan_interval_s=body.replan_interval_s if body.replan_interval_s is not None else runtime.cfg.replan_interval_s,
+        starvation_guard_s=next_guard,
         seed=runtime.cfg.seed,
         event_log_limit=runtime.cfg.event_log_limit,
         decision_log_limit=runtime.cfg.decision_log_limit,
